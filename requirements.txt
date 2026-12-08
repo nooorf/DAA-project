@@ -1,0 +1,3 @@
+networkx==3.6.1      # reference results + graph generation in tests only
+matplotlib==3.11.2   # plots
+pytest==9.2.0        # test runner
