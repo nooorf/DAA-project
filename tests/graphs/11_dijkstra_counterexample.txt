@@ -1,0 +1,18 @@
+# Test 11: small graph where Dijkstra gives a WRONG answer.  Source 0.
+# (Used later for the "invalid algorithm use" experiment.)
+#
+# Textbook Dijkstra (each vertex is finalised exactly once) finalises
+# vertex 1 at distance 2 (the smallest tentative distance), then sets
+# d(3) = 3.  Only afterwards does it find 0->2->1 of weight 3 + (-2) = 1,
+# but 1 is already final, so d(3) is never corrected.
+# (A heap version that lets a vertex be processed again may happen to get
+# this one right -- worth checking on Rida's implementation.)
+#
+# Correct answer (what Bellman-Ford must give):
+#   d(2) = 3, d(1) = min(2, 3-2) = 1, d(3) = 1 + 1 = 2
+# Expected dist = [0, 1, 3, 2]
+4 4
+0 1 2
+0 2 3
+2 1 -2
+1 3 1

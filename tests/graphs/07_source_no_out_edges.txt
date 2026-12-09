@@ -1,0 +1,6 @@
+# Test 7: edges only point INTO the source.  Source 0.
+# Nothing can be reached from 0.
+# Expected dist = [0, inf, inf]
+3 2
+1 0 5
+2 0 1
