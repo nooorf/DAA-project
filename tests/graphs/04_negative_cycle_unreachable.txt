@@ -1,0 +1,13 @@
+# Test 4: negative cycle NOT reachable from the source.  Source 0.
+#
+# Cycle 3 -> 4 -> 3 has weight -2 + 1 = -1 < 0, but no edge goes from
+# {0, 1, 2} into {3, 4}, so it cannot affect any path that starts at 0.
+#   d(1) = 2, d(2) = min(6, 2+3) = 5, d(3) = d(4) = inf
+# Expected: NO negative cycle reported, dist = [0, 2, 5, inf, inf]
+5 6
+0 1 2
+1 2 3
+0 2 6
+3 4 -2
+4 3 1
+4 0 1
