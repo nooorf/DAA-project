@@ -45,7 +45,9 @@ Every function returns `(dist, pred)`, two lists of length `n`:
 - `dist[v]`: shortest distance from `source` to `v`, or `math.inf` if `v` is unreachable.
 - `pred[v]`: the vertex before `v` on a shortest path, or `None` for the source and unreachable vertices.
 
-Dijkstra raises `ValueError` on a negative edge weight. Bellman–Ford reports a negative cycle by raising an exception.
+Dijkstra raises `ValueError` when it relaxes a negative-weight edge (edges it never reaches are not checked).
+Bellman–Ford reports a negative cycle by raising an exception (exact name to be agreed).
+Algorithms must not modify `adj`: the harness reuses the same graph object for every run and every algorithm.
 The experiment harness and cross-check find the algorithms by this naming rule, so a new file is picked up automatically.
 
 ## Running
