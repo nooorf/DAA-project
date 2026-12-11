@@ -1,5 +1,8 @@
+import argparse
 import heapq
 import math
+
+from graph_io import read_graph
 
 
 def dijkstra_heap(adj, source):
@@ -56,3 +59,25 @@ def reconstruct_path(pred, source, target):
         path.append(pred[path[-1]])
     path.reverse()
     return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run heap-based Dijkstra on a graph file.")
+    parser.add_argument("graph", help="graph file (see README for the format)")
+    parser.add_argument("source", type=int, help="source vertex")
+    parser.add_argument("--target", type=int, help="only print the path to this vertex")
+    args = parser.parse_args()
+
+    adj = read_graph(args.graph)
+    dist, pred = dijkstra_heap(adj, args.source)
+
+    targets = [args.target] if args.target is not None else range(len(adj))
+    print(f"{'vertex':>6}  {'distance':>10}  path")
+    for v in targets:
+        path = reconstruct_path(pred, args.source, v)
+        path_text = " -> ".join(map(str, path)) if path else "unreachable"
+        print(f"{v:>6}  {dist[v]:>10}  {path_text}")
+
+
+if __name__ == "__main__":
+    main()
