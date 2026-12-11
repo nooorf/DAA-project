@@ -87,3 +87,26 @@ def test_negative_weight_is_rejected():
 def test_invalid_source_is_rejected(source):
     with pytest.raises(ValueError, match="source"):
         dijkstra_heap([[], [], []], source)
+
+
+@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("float_weights", [False, True])
+def test_random_50_node_graph_matches_networkx(seed, float_weights):
+    import random
+
+    import networkx as nx
+
+    rng = random.Random(seed)
+    G = nx.gnm_random_graph(50, 200, seed=seed, directed=True)
+    for u, v in G.edges:
+        G[u][v]["weight"] = rng.uniform(0, 20) if float_weights else rng.randint(0, 20)
+    adj = [[(v, G[u][v]["weight"]) for v in G.successors(u)] for u in range(50)]
+
+    dist, pred = dijkstra_heap(adj, 0)
+    expected = nx.single_source_dijkstra_path_length(G, 0)
+    for v in range(50):
+        assert dist[v] == pytest.approx(expected.get(v, INF))
+    for v in range(50):
+        path = reconstruct_path(pred, 0, v)
+        if path:
+            assert path_weight(adj, path) == pytest.approx(dist[v])
