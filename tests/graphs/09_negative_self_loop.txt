@@ -1,0 +1,6 @@
+# Test 9: negative self-loop 1 -> 1 (weight -1), reachable from 0.
+# This is the shortest possible negative cycle (one edge).
+# Expected: negative cycle detected, cycle = [1]
+2 2
+0 1 1
+1 1 -1

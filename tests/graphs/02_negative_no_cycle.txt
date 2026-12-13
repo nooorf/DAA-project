@@ -1,0 +1,23 @@
+# Test 2: negative edges, no negative cycle.  Source 0.
+# This is the example graph of CLRS (Cormen et al., 3rd ed.) Figure 24.4,
+# with s=0, t=1, x=2, y=3, z=4, so it can be checked against the textbook.
+#
+# Hand computation:
+#   d(3) = 7                 (0->3)
+#   d(2) = 7 + (-3) = 4      (0->3->2, beats 0->1->2 = 11)
+#   d(1) = 4 + (-2) = 2      (0->3->2->1, beats 0->1 = 6)
+#   d(4) = 2 + (-4) = -2     (0->3->2->1->4)
+# Cycles all have positive weight, e.g. 1->4->2->1 = -4+7-2 = 1.
+# Expected dist = [0, 2, 4, 7, -2]
+# Expected path to 4: 0 -> 3 -> 2 -> 1 -> 4
+5 10
+0 1 6
+0 3 7
+1 2 5
+1 3 8
+1 4 -4
+2 1 -2
+3 2 -3
+3 4 9
+4 2 7
+4 0 2
