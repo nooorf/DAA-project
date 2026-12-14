@@ -83,9 +83,9 @@ def main():
         "featured": [campus.find(name)["vertex"] for name in FEATURED],
     }
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    html = TEMPLATE.read_text().replace("__CAMPUS_DATA__", payload)
+    html = TEMPLATE.read_text(encoding="utf-8").replace("__CAMPUS_DATA__", payload)
     RESULTS.mkdir(exist_ok=True)
-    OUT_FILE.write_text(html)
+    OUT_FILE.write_text(html, encoding="utf-8")
     print(f"wrote {OUT_FILE.relative_to(RESULTS.parent)} ({OUT_FILE.stat().st_size // 1024} KiB)")
 
 
