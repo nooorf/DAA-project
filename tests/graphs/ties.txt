@@ -1,0 +1,18 @@
+# Several equal-weight shortest paths.
+# Hand-computed shortest distances from source 0:
+#   vertex 0: 0
+#   vertex 1: 1   two ways: 0 -> 1, or 0 -> 2 -> 1 (1 + 0)
+#   vertex 2: 1   (0 -> 2)
+#   vertex 3: 2   two ways: 0 -> 1 -> 3, 0 -> 2 -> 3
+#   vertex 4: 4   four ways: 0 -> 4, 0 -> 1 -> 4, 0 -> 1 -> 3 -> 4, 0 -> 2 -> 3 -> 4
+#                 (also 0 -> 2 -> 1 -> 4 and 0 -> 2 -> 1 -> 3 -> 4)
+# Any of these paths is a correct answer; only the distances are fixed.
+5 8
+0 1 1
+0 2 1
+2 1 0
+1 3 1
+2 3 1
+3 4 2
+0 4 4
+1 4 3
