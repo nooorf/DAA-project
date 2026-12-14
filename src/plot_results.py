@@ -73,12 +73,20 @@ def plot_kind(rows, kind, x_col, x_label, title, out_path):
     ax.set_xticks(x_values, [f"{x:g}" for x in x_values])
     ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
 
-    # Direct labels just past the right edge of the plot, nudged apart if they collide.
-    label_ys = spread_labels([math.log10(y) for _, _, y in ends], min_gap=0.12)
-    for (name, _, _), log_y in zip(ends, label_ys):
+    # Direct labels. Lines that reach the largest x are labelled just past the right
+    # edge of the plot, nudged apart if they collide.
+    full = [end for end in ends if end[1] == x_values[-1]]
+    label_ys = spread_labels([math.log10(y) for _, _, y in full], min_gap=0.12)
+    for (name, _, _), log_y in zip(full, label_ys):
         ax.annotate(STYLE[name]["label"], xy=(1, 10 ** log_y), xycoords=("axes fraction", "data"),
                     xytext=(6, 0), textcoords="offset points", va="center",
                     fontsize=9, color=TEXT, annotation_clip=False)
+    # A line that stops early (algorithm skipped on larger graphs) is labelled
+    # above its own last point, so the label stays with its line.
+    for name, x, y in ends:
+        if x < x_values[-1]:
+            ax.annotate(STYLE[name]["label"], xy=(x, y), xytext=(0, 7), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=9, color=TEXT)
 
     n_values = {row["n"] for row in rows if row["kind"] == kind}
     ax.set_title(title.format(n=", ".join(sorted(n_values))), color=TEXT, fontsize=11, loc="left")
@@ -92,7 +100,7 @@ def plot_kind(rows, kind, x_col, x_label, title, out_path):
         ax.spines[side].set_color(TEXT_MUTED)
     ax.tick_params(colors=TEXT_MUTED, labelsize=9)
     ax.legend(frameon=False, fontsize=9, loc="best", labelcolor=TEXT)
-    ax.margins(x=0.05)
+    ax.margins(x=0.05, y=0.12)  # headroom for a label above an early-ending line
 
     fig.tight_layout()
     # bbox_inches="tight" widens the image to include the end labels.
