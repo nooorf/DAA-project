@@ -1,0 +1,21 @@
+# Array-Dijkstra disconnected graph: three pieces.  Source 0.
+#   {0, 1, 2, 3}  reachable from 0
+#   {4, 5}        has an edge INTO 0's piece (5 -> 0) but none out of it
+#   6             isolated, no edges at all
+#
+# From source 0:
+#   1 = 5,  2 = min(7, 5+1) = 6,  3 = 6+2 = 8,  4 = 5 = 6 = inf
+#   After 4 rounds the scan finds no finite distance left and stops, so the
+#   scan count is 5 rounds x 7 entries = 35.
+# Expected dist = [0, 5, 6, 8, inf, inf, inf]
+# Expected pred = [None, 0, 1, 2, None, None, None]
+#
+# From source 4:  5 = 3,  0 = 3+1 = 4,  1 = 9,  2 = 10,  3 = 12,  6 = inf
+# Expected dist from 4 = [4, 9, 10, 12, 0, 3, inf]
+7 6
+0 1 5
+1 2 1
+0 2 7
+2 3 2
+4 5 3
+5 0 1
