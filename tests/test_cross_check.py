@@ -4,6 +4,7 @@ import networkx as nx
 import pytest
 
 from bellman_ford import INF, bellman_ford
+from dijkstra_array import dijkstra_array
 from generators import add_negative_edges_without_cycle, random_graph
 from dijkstra_heap import dijkstra_heap
 
@@ -11,7 +12,7 @@ NONNEGATIVE_ALGORITHMS = [
     ("dijkstra_heap", dijkstra_heap),
     ("bellman_ford", bellman_ford),
     # ("dijkstra_heap", dijkstra_heap),     add when merged
-    # ("dijkstra_array", dijkstra_array),   add when merged
+    ("dijkstra_array", dijkstra_array),
 ]
 
 SEEDS = range(40)

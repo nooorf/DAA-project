@@ -4,6 +4,7 @@ import time
 import tracemalloc
 
 from bellman_ford import bellman_ford
+from dijkstra_array import dijkstra_array
 from graph_io import count_edges, read_graph
 from dijkstra_heap import dijkstra_heap
 
@@ -12,6 +13,7 @@ from dijkstra_heap import dijkstra_heap
 ALGORITHMS = {
     "dijkstra_heap": dijkstra_heap,
     "bellman_ford": bellman_ford,
+    "dijkstra_array": dijkstra_array,
 }
 
 SHOW_DETAILS_UP_TO = 30   

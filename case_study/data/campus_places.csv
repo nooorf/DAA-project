@@ -1,0 +1,53 @@
+vertex,name,short,kind,lat,lon,access_m,osm
+0,Gate 1 (Main Entrance),Gate 1,gate,33.648993,72.998980,1,node/9948211672
+1,Gate 2,Gate 2,gate,33.646101,72.980580,4,node/13124408501
+2,Gate 4,Gate 4,gate,33.641065,72.983672,1,node/13155069201
+3,Gate 10,Gate 10,gate,33.646433,73.001553,0,node/9182614325
+4,SEECS (UG Block),SEECS,academic,33.642064,72.990732,0,way/661630148
+5,SMME,SMME,academic,33.636463,72.989476,3,way/530126713
+6,SCME,SCME,academic,33.648950,72.993188,0,way/1035942966
+7,NUST Business School (NBS),NBS,academic,33.643635,72.991091,0,relation/16441514
+8,S3H,S3H,academic,33.644032,72.993029,13,way/536942055
+9,NICE (Civil Engineering),NICE,academic,33.640533,72.985463,1,way/209189592
+10,ASAB,ASAB,academic,33.646558,72.987920,9,way/208827279
+11,IGIS,IGIS,academic,33.644865,72.988303,3,way/1253900709
+12,SADA,SADA,academic,33.646165,72.988888,5,way/738027653
+13,SNS,SNS,academic,33.636845,72.990216,14,node/13130545201
+14,IESE,IESE,academic,33.647619,72.989842,3,relation/16441515
+15,School of Health Sciences (NSHS),NSHS,academic,33.648404,72.995327,0,way/1150520234
+16,NUST Law School,Law School,academic,33.643798,72.992830,16,way/1473385368
+17,SINES,SINES,academic,33.645970,72.997656,5,way/1056121374
+18,USPCAS-E,USPCAS-E,academic,33.642395,72.984182,4,way/1035898772
+19,RIMMS,RIMMS,academic,33.644239,72.987286,8,way/209668231
+20,NUST Central Library,Library,facility,33.642080,72.992780,12,way/1056118368
+21,NUST Main Office,Main Office,facility,33.642287,72.992840,5,way/209141896
+22,NUST Auditorium,Auditorium,facility,33.643106,72.993477,13,way/209836876
+23,NUST Medical Center,Medical Center,facility,33.644239,72.997902,8,way/209859224
+24,Exam Center,Exam Center,facility,33.641322,72.983930,5,way/567649271
+25,HBL Bank,HBL Bank,facility,33.643302,72.984775,7,relation/3489900
+26,NUST Science & Technology Park,NSTP,facility,33.646104,72.996220,3,way/1364609715
+27,Masjid-e-Rehmat,Masjid-e-Rehmat,mosque,33.644116,72.985733,5,way/208960114
+28,Concordia 1 (C1),C1,food,33.646699,72.990383,2,way/208966900
+29,Concordia 2 (C2),C2,food,33.642864,72.987951,0,way/209650351
+30,C3 Cafe,C3,food,33.641862,72.993859,10,node/13410243119
+31,C4 Cafe,C4,food,33.635827,72.988848,13,way/670479588
+32,Retro Cafe,Retro,food,33.639361,72.988054,2,way/670478873
+33,Rumi Hostels,Rumi,hostel,33.643256,72.985966,1,way/208960605
+34,Ghazali Hostel,Ghazali,hostel,33.639933,72.987984,3,way/209090803
+35,Razi Hostel,Razi,hostel,33.639555,72.987113,3,relation/16449234
+36,Attar Hostel,Attar,hostel,33.640104,72.989396,7,way/209090693
+37,Liaquat Hostel,Liaquat,hostel,33.639438,72.988604,6,way/209188521
+38,Hajveri Hostel,Hajveri,hostel,33.639126,72.986417,5,relation/16448908
+39,Zakariya Hostel,Zakariya,hostel,33.639608,72.986090,3,relation/16448909
+40,Rehmat Hostel,Rehmat,hostel,33.640041,72.986866,7,relation/16448907
+41,Fatima Hostel,Fatima,hostel,33.642722,72.986572,2,relation/16449233
+42,Zainab Hostel,Zainab,hostel,33.645716,72.993894,8,way/209835326
+43,Ayesha Hostel,Ayesha,hostel,33.644884,72.994311,5,relation/16442296
+44,Khadija Hostel,Khadija,hostel,33.644314,72.994733,10,way/1152594118
+45,Amna Hostel,Amna,hostel,33.644002,72.995217,34,node/10153853634
+46,Sports Complex,Sports Complex,sports,33.640811,72.994777,3,way/1148401429
+47,Swimming Pool,Swimming Pool,sports,33.641852,72.994228,39,way/1152789399
+48,NUST Football Ground,Football Ground,sports,33.645368,72.984339,23,way/1210145531
+49,HBL Cricket Ground,Cricket Ground,sports,33.643018,72.983165,12,way/923253334
+50,NUST Lake,NUST Lake,nature,33.640678,72.989347,0,way/209858451
+51,Iqbal Square,Iqbal Square,nature,33.645454,72.985562,28,node/8570579979

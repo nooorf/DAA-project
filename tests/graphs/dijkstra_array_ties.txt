@@ -1,0 +1,30 @@
+# Array-Dijkstra ties: several equal-weight shortest paths.  Source 0.
+#
+# Tie rules of the array scan:
+#   (a) among equal smallest distances the scan finalizes the LOWEST vertex number;
+#   (b) a relaxation needs a STRICTLY smaller distance, so a vertex keeps the
+#       first shortest path that reached it.
+#
+#   round 1  finalize 0 (0)    1 = 2, 2 = 2
+#   round 2  1 and 2 tie at 2 -> rule (a) finalizes 1:   3 = 2+3 = 5,  4 = 2+4 = 6
+#   round 3  finalize 2 (2)    3: 2+3 = 5 is not < 5, keeps pred 1 (rule b)
+#                              4 = min(6, 2+2) = 4, pred becomes 2
+#   round 4  finalize 4 (4)    5 = 4+2 = 6
+#   round 5  finalize 3 (5)    5: 5+1 = 6 is not < 6, keeps pred 4 (rule b)
+#   round 6  finalize 5 (6)
+#
+# Equal-length alternatives:
+#   to 3 (length 5): 0-1-3 and 0-2-3                     -> chosen 0-1-3
+#   to 5 (length 6): 0-2-4-5, 0-1-3-5, 0-2-3-5           -> chosen 0-2-4-5
+# Expected dist  = [0, 2, 2, 5, 4, 6]
+# Expected pred  = [None, 0, 0, 1, 2, 4]
+# Expected order = [0, 1, 2, 4, 3, 5]
+6 8
+0 1 2
+0 2 2
+1 3 3
+2 3 3
+1 4 4
+2 4 2
+3 5 1
+4 5 2
