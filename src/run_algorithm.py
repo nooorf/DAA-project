@@ -4,12 +4,14 @@ import time
 import tracemalloc
 
 from bellman_ford import bellman_ford
+from dijkstra_array import dijkstra_array
 from graph_io import count_edges, read_graph
 
 # Each algorithm takes (adj, source) and returns an object with .dist and .pred
 # Rida and Ahad please register your Dijkstra functions here.
 ALGORITHMS = {
     "bellman_ford": bellman_ford,
+    "dijkstra_array": dijkstra_array,
 }
 
 SHOW_DETAILS_UP_TO = 30   
