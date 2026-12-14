@@ -1,0 +1,53 @@
+name,short,kind,osm
+Gate 1 (Main Entrance),Gate 1,gate,node/9948211672
+Gate 2,Gate 2,gate,node/13124408501
+Gate 4,Gate 4,gate,node/13155069201
+Gate 10,Gate 10,gate,node/9182614325
+SEECS (UG Block),SEECS,academic,way/661630148
+SMME,SMME,academic,way/530126713
+SCME,SCME,academic,way/1035942966
+NUST Business School (NBS),NBS,academic,relation/16441514
+S3H,S3H,academic,way/536942055
+NICE (Civil Engineering),NICE,academic,way/209189592
+ASAB,ASAB,academic,way/208827279
+IGIS,IGIS,academic,way/1253900709
+SADA,SADA,academic,way/738027653
+SNS,SNS,academic,node/13130545201
+IESE,IESE,academic,relation/16441515
+School of Health Sciences (NSHS),NSHS,academic,way/1150520234
+NUST Law School,Law School,academic,way/1473385368
+SINES,SINES,academic,way/1056121374
+USPCAS-E,USPCAS-E,academic,way/1035898772
+RIMMS,RIMMS,academic,way/209668231
+NUST Central Library,Library,facility,way/1056118368
+NUST Main Office,Main Office,facility,way/209141896
+NUST Auditorium,Auditorium,facility,way/209836876
+NUST Medical Center,Medical Center,facility,way/209859224
+Exam Center,Exam Center,facility,way/567649271
+HBL Bank,HBL Bank,facility,relation/3489900
+NUST Science & Technology Park,NSTP,facility,way/1364609715
+Masjid-e-Rehmat,Masjid-e-Rehmat,mosque,way/208960114
+Concordia 1 (C1),C1,food,way/208966900
+Concordia 2 (C2),C2,food,way/209650351
+C3 Cafe,C3,food,node/13410243119
+C4 Cafe,C4,food,way/670479588
+Retro Cafe,Retro,food,way/670478873
+Rumi Hostels,Rumi,hostel,way/208960605
+Ghazali Hostel,Ghazali,hostel,way/209090803
+Razi Hostel,Razi,hostel,relation/16449234
+Attar Hostel,Attar,hostel,way/209090693
+Liaquat Hostel,Liaquat,hostel,way/209188521
+Hajveri Hostel,Hajveri,hostel,relation/16448908
+Zakariya Hostel,Zakariya,hostel,relation/16448909
+Rehmat Hostel,Rehmat,hostel,relation/16448907
+Fatima Hostel,Fatima,hostel,relation/16449233
+Zainab Hostel,Zainab,hostel,way/209835326
+Ayesha Hostel,Ayesha,hostel,relation/16442296
+Khadija Hostel,Khadija,hostel,way/1152594118
+Amna Hostel,Amna,hostel,node/10153853634
+Sports Complex,Sports Complex,sports,way/1148401429
+Swimming Pool,Swimming Pool,sports,way/1152789399
+NUST Football Ground,Football Ground,sports,way/1210145531
+HBL Cricket Ground,Cricket Ground,sports,way/923253334
+NUST Lake,NUST Lake,nature,way/209858451
+Iqbal Square,Iqbal Square,nature,node/8570579979
