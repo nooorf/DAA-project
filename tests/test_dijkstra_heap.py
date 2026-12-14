@@ -68,7 +68,18 @@ def test_vertex_improved_several_times_despite_stale_heap_entries():
 
 
 def test_single_vertex():
-    assert dijkstra_heap([[]], 0) == ([0], [None])
+    dist, pred = dijkstra_heap([[]], 0)
+    assert (dist, pred) == ([0], [None])
+
+
+def test_result_object_matches_the_shared_runner_interface():
+    result = dijkstra_heap([[(1, 2)], [], []], 0)
+    dist, pred = result
+    assert dist is result.dist and pred is result.pred
+    assert result.source == 0
+    assert result.path_to(1) == [0, 1]
+    assert result.path_to(0) == [0]
+    assert result.path_to(2) is None
 
 
 def test_float_weights():

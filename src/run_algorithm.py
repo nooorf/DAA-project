@@ -5,10 +5,12 @@ import tracemalloc
 
 from bellman_ford import bellman_ford
 from graph_io import count_edges, read_graph
+from dijkstra_heap import dijkstra_heap
 
 # Each algorithm takes (adj, source) and returns an object with .dist and .pred
 # Rida and Ahad please register your Dijkstra functions here.
 ALGORITHMS = {
+    "dijkstra_heap": dijkstra_heap,
     "bellman_ford": bellman_ford,
 }
 

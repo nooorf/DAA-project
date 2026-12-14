@@ -1,17 +1,34 @@
 import argparse
 import heapq
 import math
+from dataclasses import dataclass
 
 from graph_io import read_graph
+
+
+@dataclass
+class DijkstraResult:
+    source: int
+    dist: list  # dist[v]: shortest distance source -> v, math.inf if unreachable
+    pred: list  # pred[v]: vertex before v on that path, None for source / unreachable
+
+    def __iter__(self):
+        # Lets callers write: dist, pred = dijkstra_heap(adj, source)
+        return iter((self.dist, self.pred))
+
+    def path_to(self, target):
+        """Vertices on the shortest path source -> target, or None if unreachable."""
+        if self.dist[target] == math.inf:
+            return None
+        return reconstruct_path(self.pred, self.source, target)
 
 
 def dijkstra_heap(adj, source):
     """Single-source shortest paths using a binary heap (Python's heapq).
 
     adj[u] is a list of (v, w) pairs for directed edges u -> v with weight w >= 0.
-    Returns (dist, pred):
-        dist[v]  shortest distance from source to v (math.inf if unreachable)
-        pred[v]  vertex before v on a shortest path (None for source / unreachable)
+    Returns a DijkstraResult with .dist, .pred, .source and .path_to(v);
+    it also unpacks as a (dist, pred) pair.
     Raises ValueError for an invalid source or a negative edge weight.
 
     Running time O((V + E) log V), extra space O(V + E).
@@ -47,7 +64,7 @@ def dijkstra_heap(adj, source):
                 pred[v] = u
                 heapq.heappush(heap, (new_dist, v))
 
-    return dist, pred
+    return DijkstraResult(source, dist, pred)
 
 
 def reconstruct_path(pred, source, target):
