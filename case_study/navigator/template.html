@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUST Campus Navigator · array-based Dijkstra</title>
+<style>
+:root{
+  --bg:#04060d;
+  --text:#e9edf9; --muted:#8c96b8; --faint:#5d6789;
+  --aqua:#00f5d4; --sky:#00bbf9; --violet:#9b5de5; --pink:#f15bb5; --sun:#fee440;
+  --grad:linear-gradient(120deg,var(--aqua),var(--sky) 28%,var(--violet) 55%,var(--pink) 80%,var(--sun));
+  --glass:linear-gradient(180deg,rgba(20,26,50,.74),rgba(9,13,28,.68));
+  --stroke:rgba(160,172,255,.10); --stroke2:rgba(160,172,255,.18);
+  --radius:22px;
+  --font:"Inter var","Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --panel-w:384px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+button{font-family:inherit;color:inherit}
+::selection{background:rgba(155,93,229,.45)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- atmosphere ---------- */
+.aurora{position:fixed;inset:-25%;z-index:0;pointer-events:none;filter:blur(90px) saturate(150%);opacity:.5}
+.aurora i{position:absolute;width:58vmax;height:58vmax;border-radius:50%;mix-blend-mode:screen;will-change:transform;
+  animation:drift 30s var(--ease) infinite alternate}
+.aurora i:nth-child(1){background:radial-gradient(circle,rgba(0,245,212,.33),transparent 62%);left:12%;top:14%}
+.aurora i:nth-child(2){background:radial-gradient(circle,rgba(155,93,229,.42),transparent 62%);right:4%;top:-4%;animation-duration:36s;animation-delay:-9s}
+.aurora i:nth-child(3){background:radial-gradient(circle,rgba(241,91,181,.28),transparent 62%);left:38%;bottom:-12%;animation-duration:42s;animation-delay:-17s}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(6vmax,-4vmax,0) scale(1.14)}100%{transform:translate3d(-5vmax,5vmax,0) scale(.94)}}
+.grain{position:fixed;inset:-50%;z-index:6;pointer-events:none;opacity:.055;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .75 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation:grain 1.1s steps(6) infinite}
+@keyframes grain{0%,100%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}}
+.vignette{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(125% 95% at 58% 42%,transparent 52%,rgba(0,0,0,.6))}
+#map{position:fixed;inset:0;z-index:2;cursor:grab;touch-action:none}
+#map.dragging{cursor:grabbing}
+#map.pointing{cursor:pointer}
+
+/* ---------- glass ---------- */
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(155%);-webkit-backdrop-filter:blur(26px) saturate(155%);
+  border:1px solid var(--stroke);border-radius:var(--radius);
+  box-shadow:0 34px 90px -26px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.065)}
+@property --ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+.ring::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
+  background:conic-gradient(from var(--ang),transparent 0 58%,rgba(0,245,212,.75),rgba(155,93,229,.75),rgba(241,91,181,.75),transparent 94%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  animation:spin 9s linear infinite;opacity:.6}
+@keyframes spin{to{--ang:360deg}}
+.spot{position:relative;overflow:hidden}
+.spot::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(155,93,229,.16),transparent 60%)}
+.spot:hover::after{opacity:1}
+
+/* ---------- panel ---------- */
+.panel{position:fixed;z-index:10;left:20px;top:20px;bottom:20px;width:var(--panel-w);display:flex;flex-direction:column}
+.panel-scroll{overflow-y:auto;overflow-x:hidden;padding:22px 22px 20px;flex:1;scrollbar-width:thin;scrollbar-color:rgba(160,172,255,.2) transparent}
+.panel-scroll::-webkit-scrollbar{width:6px}.panel-scroll::-webkit-scrollbar-thumb{background:rgba(160,172,255,.18);border-radius:6px}
+.rise{animation:rise .9s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:48px;height:48px;flex:none;filter:drop-shadow(0 6px 18px rgba(155,93,229,.45))}
+.logo .route{stroke-dasharray:7 64;animation:dash 2.6s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-71}}
+.overline{font:600 10px var(--mono);letter-spacing:.2em;color:var(--faint);text-transform:uppercase}
+h1{font-size:25px;line-height:1.1;font-weight:750;letter-spacing:-.02em;margin-top:4px}
+.grad-text{background:var(--grad);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 7s linear infinite}
+@keyframes shimmer{to{background-position:220% center}}
+.engine{display:inline-flex;align-items:center;gap:9px;margin-top:16px;padding:7px 12px 7px 10px;border-radius:999px;
+  font:500 11.5px var(--mono);color:#cfd6f3;background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.18)}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--aqua);box-shadow:0 0 0 0 rgba(0,245,212,.6);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,245,212,.55)}70%{box-shadow:0 0 0 9px rgba(0,245,212,0)}100%{box-shadow:0 0 0 0 rgba(0,245,212,0)}}
+
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 10px;
+  font:600 10.5px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+.route-form{position:relative;padding:6px;border-radius:18px;background:rgba(255,255,255,.025);border:1px solid var(--stroke)}
+.field{position:relative;display:flex;align-items:center;gap:12px;padding:12px 52px 12px 14px;border-radius:13px;transition:background .25s}
+.field:hover,.field.focus{background:rgba(255,255,255,.045)}
+.field.focus{box-shadow:inset 0 0 0 1px rgba(155,93,229,.35)}
+.field .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.field[data-role=source] .dot{background:var(--aqua);box-shadow:0 0 0 4px rgba(0,245,212,.13),0 0 16px var(--aqua)}
+.field[data-role=target] .dot{background:var(--pink);box-shadow:0 0 0 4px rgba(241,91,181,.14),0 0 16px var(--pink)}
+.field label{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--faint);width:34px;flex:none}
+.field input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:560 15px var(--font);text-overflow:ellipsis}
+.field input::placeholder{color:var(--faint)}
+.connector{position:absolute;left:25px;top:37px;bottom:37px;border-left:2px dotted rgba(160,172,255,.28);pointer-events:none}
+.swap{position:absolute;right:14px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:12px;cursor:pointer;
+  background:rgba(10,14,30,.9);border:1px solid var(--stroke2);display:grid;place-items:center;
+  transition:transform .5s var(--ease),border-color .3s,box-shadow .3s;z-index:2}
+.swap:hover{border-color:rgba(155,93,229,.6);box-shadow:0 0 22px -4px rgba(155,93,229,.7)}
+.swap.spin{transform:rotate(180deg)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;cursor:pointer;font-size:12.5px;font-weight:520;
+  background:rgba(255,255,255,.035);border:1px solid var(--stroke);color:#cdd4ee;transition:all .25s var(--ease)}
+.chip:hover{background:rgba(255,255,255,.07);border-color:var(--stroke2);transform:translateY(-1px);color:#fff}
+.chip i{width:7px;height:7px;border-radius:50%}
+
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn{position:relative;overflow:hidden;border:0;cursor:pointer;font:620 13.5px var(--font);border-radius:14px;padding:13px 14px;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;transition:transform .2s var(--ease),box-shadow .35s,background-position .6s var(--ease),background-color .3s,border-color .3s}
+.btn:active{transform:scale(.965)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.primary{color:#fff;background:linear-gradient(120deg,#0fb7a8,#0a8fd8 35%,#7a3fd8 68%,#d23b91);background-size:220% 100%;
+  box-shadow:0 12px 34px -14px rgba(122,63,216,.9),inset 0 1px 0 rgba(255,255,255,.25);text-shadow:0 1px 8px rgba(0,0,0,.25)}
+.btn.primary:hover{background-position:100% 0;box-shadow:0 16px 44px -12px rgba(210,59,145,.85),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn.ghost{background:rgba(255,255,255,.045);border:1px solid var(--stroke2);color:#e3e8fb}
+.btn.ghost:hover{background:rgba(255,255,255,.085);border-color:rgba(0,245,212,.4);box-shadow:0 0 26px -8px rgba(0,245,212,.55)}
+.ripple{position:absolute;border-radius:50%;transform:scale(0);background:rgba(255,255,255,.35);animation:ripple .7s var(--ease) forwards;pointer-events:none}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+.toggle{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:11px 14px;border-radius:14px;
+  background:rgba(255,255,255,.025);border:1px solid var(--stroke);cursor:pointer;font-size:13px;color:#cdd4ee;user-select:none}
+.toggle small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}
+.switch{position:relative;width:40px;height:23px;border-radius:999px;background:rgba(255,255,255,.1);transition:background .35s;flex:none}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .45s var(--ease);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.toggle.on .switch{background:linear-gradient(120deg,var(--aqua),var(--violet))}
+.toggle.on .switch::after{transform:translateX(17px)}
+
+.summary{margin-top:18px;padding:18px;border-radius:18px;border:1px solid var(--stroke);
+  background:radial-gradient(120% 140% at 0% 0%,rgba(0,245,212,.10),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(241,91,181,.10),transparent 55%),rgba(255,255,255,.02)}
+.summary .label{font:600 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.summary .route-name{font-size:13px;color:#c7cfeb;margin-top:6px;line-height:1.35}
+.big{display:flex;align-items:baseline;gap:6px;margin-top:8px}
+.big b{font-size:46px;line-height:1;font-weight:760;letter-spacing:-.035em;background:linear-gradient(180deg,#fff,#b9c3e8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big span{font-size:16px;color:var(--muted);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat{padding:10px 10px 9px;border-radius:13px;background:rgba(5,8,18,.45);border:1px solid var(--stroke)}
+.stat b{display:block;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.stat span{display:block;font-size:11px;color:var(--faint);margin-top:2px}
+.compute{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font:500 11.5px/1.5 var(--mono);color:var(--muted)}
+.compute svg{flex:none;margin-top:2px;color:var(--aqua)}
+
+.steps{list-style:none;position:relative}
+.steps::before{content:"";position:absolute;left:24px;top:18px;bottom:18px;width:2px;border-radius:2px;
+  background:linear-gradient(var(--aqua),var(--violet),var(--pink));opacity:.45}
+.step{position:relative;display:flex;gap:12px;align-items:center;padding:8px 8px 8px 8px;border-radius:13px;transition:background .25s,transform .25s var(--ease);animation:rise .6s var(--ease) both}
+.step:hover{background:rgba(254,228,64,.06);transform:translateX(3px)}
+.step .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;z-index:1;
+  background:#0b0f20;border:1px solid var(--stroke2);color:#dfe5ff}
+.step .ico svg{width:17px;height:17px;transition:transform .4s var(--ease)}
+.step.start .ico{border-color:rgba(0,245,212,.5);color:var(--aqua);box-shadow:0 0 16px -4px rgba(0,245,212,.7)}
+.step.end .ico{border-color:rgba(241,91,181,.55);color:var(--pink);box-shadow:0 0 16px -4px rgba(241,91,181,.7)}
+.step .txt{font-size:13.2px;line-height:1.38;color:#dfe4f8}
+.step .m{font:500 11.5px var(--mono);color:var(--faint);margin-top:2px}
+.empty{color:var(--faint);font-size:13px;padding:6px 4px}
+.foot{margin-top:18px;font-size:11px;color:var(--faint);line-height:1.5}
+.foot a{color:var(--muted)}
+
+/* ---------- top bar & zoom ---------- */
+.topbar{position:fixed;z-index:10;top:20px;right:20px;display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;font-size:12.5px;font-weight:560;color:#d5dbf3;
+  cursor:default;border:1px solid var(--stroke);background:rgba(12,16,34,.6);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.pill b{color:#fff;font-weight:700}
+button.pill{cursor:pointer;transition:all .25s var(--ease)}
+button.pill:hover{border-color:var(--stroke2);background:rgba(22,28,56,.8);transform:translateY(-1px)}
+button.pill svg{width:15px;height:15px}
+kbd{font:600 10.5px var(--mono);padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid var(--stroke2);color:#cfd6f3}
+.zoom{position:fixed;z-index:10;right:20px;top:50%;transform:translateY(-60%);display:flex;flex-direction:column;padding:5px;gap:4px;border-radius:16px}
+.zoom button{width:38px;height:38px;border-radius:12px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;color:#d3daf5;transition:background .2s}
+.zoom button:hover{background:rgba(255,255,255,.08)}
+.zoom svg{width:17px;height:17px}
+
+/* ---------- the array dock ---------- */
+.dock{position:fixed;z-index:9;left:calc(var(--panel-w) + 36px);right:20px;bottom:20px;height:214px;padding:14px 18px 14px;
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:9px;overflow:hidden;transition:height .6s var(--ease)}
+.dock.collapsed{height:56px}
+.dock-body>*{transition:opacity .3s}
+.dock.collapsed .dock-body>*{opacity:0;pointer-events:none}
+.dock-head{display:flex;align-items:center;gap:14px;min-width:0}
+.dock-title{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.dock-title b{font:700 13px var(--mono);letter-spacing:.06em}
+.dock-title span{font-size:12px;color:var(--faint)}
+.legend{display:flex;gap:14px;margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.collapse{width:30px;height:30px;border-radius:10px;border:1px solid var(--stroke);background:transparent;cursor:pointer;display:grid;place-items:center;color:var(--muted);transition:transform .5s var(--ease)}
+.dock.collapsed .collapse{transform:rotate(180deg)}
+.dock-body{display:contents}
+#strip{width:100%;height:100%;min-height:0;display:block;border-radius:12px;background:linear-gradient(180deg,rgba(5,8,20,.2),rgba(5,8,20,.6));box-shadow:inset 0 0 0 1px var(--stroke);cursor:crosshair}
+.narration{font:500 12px var(--mono);color:#c3cbe8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
+.narration em{font-style:normal;color:var(--sun)}
+.narration strong{color:var(--aqua);font-weight:600}
+.controls{display:flex;align-items:center;gap:10px}
+.ctl{width:36px;height:36px;border-radius:12px;border:1px solid var(--stroke2);background:rgba(255,255,255,.04);cursor:pointer;display:grid;place-items:center;transition:all .25s var(--ease);flex:none}
+.ctl:hover{background:rgba(255,255,255,.09);border-color:rgba(0,245,212,.45)}
+.ctl svg{width:15px;height:15px}
+.ctl.play{width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--aqua),var(--violet) 60%,var(--pink));color:#060912;box-shadow:0 10px 30px -10px rgba(155,93,229,.9)}
+.ctl.play:hover{transform:scale(1.06)}
+.ctl.play svg{width:17px;height:17px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:80px;height:6px;border-radius:6px;outline:0;cursor:pointer;
+  background:linear-gradient(90deg,var(--aqua),var(--violet) calc(var(--p,0%) * .6),var(--pink) var(--p,0%),rgba(255,255,255,.09) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(155,93,229,.35),0 0 16px rgba(241,91,181,.8)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(155,93,229,.35)}
+.speeds{display:flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--stroke);flex:none}
+.speeds button{border:0;background:transparent;cursor:pointer;font:600 11.5px var(--mono);color:var(--muted);padding:6px 9px;border-radius:9px;transition:all .25s}
+.speeds button.on{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 0 0 1px var(--stroke2)}
+.counters{display:flex;gap:16px;font:500 11.5px var(--mono);color:var(--faint);flex:none;white-space:nowrap}
+.counters b{color:#e8ecfa;font-weight:600}
+
+/* ---------- floating bits ---------- */
+.tooltip{position:fixed;z-index:30;pointer-events:none;padding:12px 14px;border-radius:15px;min-width:200px;max-width:280px;
+  opacity:0;transform:translateY(6px) scale(.98);transition:opacity .2s,transform .25s var(--ease)}
+.tooltip.show{opacity:1;transform:none}
+.tooltip .t-name{font-weight:680;font-size:14px;line-height:1.25}
+.tooltip .t-kind{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font:600 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tooltip .t-kind i{width:7px;height:7px;border-radius:50%}
+.tooltip .t-dist{margin-top:9px;font-size:12.5px;color:#d6dcf4}
+.tooltip .t-dist b{font-size:15px}
+.tooltip .t-hint{margin-top:8px;font-size:11px;color:var(--faint)}
+.menu{position:fixed;z-index:40;max-height:340px;overflow:auto;padding:6px;border-radius:16px;opacity:0;transform:translateY(-6px);pointer-events:none;
+  transition:opacity .2s,transform .3s var(--ease);scrollbar-width:thin;scrollbar-color:rgba(160,172,255,.2) transparent}
+.menu.show{opacity:1;transform:none;pointer-events:auto}
+.group{font:600 9.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);padding:10px 10px 5px}
+.item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;cursor:pointer;font-size:13.5px;color:#dfe4f8}
+.item i{width:8px;height:8px;border-radius:50%;flex:none}
+.item .s{margin-left:auto;font:500 11px var(--mono);color:var(--faint);white-space:nowrap}
+.item.active,.item:hover{background:rgba(155,93,229,.16);color:#fff}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(3,5,12,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.show{opacity:1;pointer-events:auto}
+.palette{position:fixed;z-index:51;left:50%;top:16vh;width:min(600px,92vw);transform:translate(-50%,-10px) scale(.98);opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .35s var(--ease);padding:10px}
+.palette.show{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.palette .search{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--stroke)}
+.palette .search svg{width:19px;height:19px;color:var(--muted)}
+.palette input{flex:1;background:none;border:0;outline:0;color:var(--text);font:500 17px var(--font)}
+.palette .list{max-height:52vh;overflow:auto;padding-top:6px}
+.palette .hint{display:flex;gap:16px;padding:10px 12px 4px;font-size:11.5px;color:var(--faint);border-top:1px solid var(--stroke);margin-top:6px}
+.sheet{position:fixed;z-index:51;top:20px;right:20px;bottom:20px;width:min(440px,92vw);transform:translateX(110%);transition:transform .6s var(--ease);
+  display:flex;flex-direction:column}
+.sheet.show{transform:none}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 14px}
+.sheet header h2{font-size:19px;font-weight:720;letter-spacing:-.01em}
+.sheet .body{overflow:auto;padding:0 22px 22px;font-size:13.5px;line-height:1.6;color:#cbd2ec}
+.sheet .body h3{font:600 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:20px 0 8px}
+.sheet .body p{margin-bottom:8px}
+.sheet .body code{font:500 12px var(--mono);color:#e7ecfb;background:rgba(255,255,255,.06);padding:1px 5px;border-radius:5px}
+.close{width:34px;height:34px;border-radius:11px;border:1px solid var(--stroke);background:transparent;cursor:pointer;display:grid;place-items:center;color:var(--muted)}
+.close:hover{background:rgba(255,255,255,.07);color:#fff}
+.vrow{padding:12px 0;border-bottom:1px solid var(--stroke)}
+.vrow .vt{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:#e6eafa}
+.badge{font:600 11px var(--mono);padding:3px 8px;border-radius:999px}
+.badge.good{color:#34d399;background:rgba(52,211,153,.12)}
+.badge.ok{color:#fbbf24;background:rgba(251,191,36,.12)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:7px;font:500 11px var(--mono);color:var(--muted)}
+.bar .track{flex:1;height:7px;border-radius:7px;background:rgba(255,255,255,.05);overflow:hidden}
+.bar .fill{height:100%;border-radius:7px;transform-origin:left;animation:grow 1.1s var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.bar .lbl{width:44px}.bar .val{width:58px;text-align:right;color:#dfe4f8}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.kpi{padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--stroke)}
+.kpi b{display:block;font-size:20px;font-weight:720}
+.kpi span{font-size:11px;color:var(--faint)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center}
+.toasts{position:fixed;z-index:60;left:calc(50% + (var(--panel-w) + 16px) / 2);bottom:252px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:999px;font-size:13px;color:#e8ecfa;white-space:nowrap;
+  animation:toastIn .5s var(--ease) both}
+.toast.out{animation:toastOut .4s var(--ease) forwards}
+.toast i{width:8px;height:8px;border-radius:50%;background:var(--aqua);box-shadow:0 0 12px var(--aqua)}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.96);filter:blur(4px)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px) scale(.97)}}
+
+/* ---------- intro ---------- */
+.intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(80% 70% at 50% 45%,#0b1024,#04060d 70%);transition:opacity .9s var(--ease),filter .9s var(--ease),transform 1.1s var(--ease)}
+.intro.out{opacity:0;filter:blur(12px);transform:scale(1.06);pointer-events:none}
+.intro .box{display:flex;flex-direction:column;align-items:center;gap:20px}
+.intro .orb{position:relative;width:110px;height:110px;display:grid;place-items:center}
+.intro .orb::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2px;background:conic-gradient(from var(--ang),transparent,var(--aqua),var(--violet),var(--pink),transparent 70%);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0);animation:spin 1.6s linear infinite}
+.intro .orb svg{width:62px;height:62px}
+.intro h2{font-size:28px;font-weight:760;letter-spacing:-.02em}
+.intro p{font:500 12px var(--mono);letter-spacing:.14em;color:var(--faint);text-transform:uppercase}
+.intro .bar2{width:220px;height:3px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+.intro .bar2 i{display:block;height:100%;width:0;background:var(--grad);animation:load 1.15s var(--ease) forwards}
+@keyframes load{to{width:100%}}
+
+@media (max-width:1100px){:root{--panel-w:330px}.legend{display:none}.counters span:nth-child(3){display:none}}
+.dock-close{display:none}
+@keyframes sheetIn{from{opacity:0;transform:translateY(28px)}}
+@media (max-width:820px){
+  .panel{left:10px;right:10px;top:auto;bottom:10px;width:auto;height:min(50vh,470px);animation:sheetIn .6s var(--ease)}
+  .panel-scroll{padding:16px 16px 14px;display:flex;flex-direction:column}
+  .panel-scroll>*{flex:none}
+  .overline,.engine,.section-title.rise{display:none}
+  .brand{order:0}.route-form{order:1}.actions{order:2}.summary{order:3}.chips{order:4}.toggle{order:5}
+  .section-title:not(.rise){order:6}.steps{order:7}.foot{order:8}
+  .dock,.dock.collapsed{display:none;left:10px;right:10px;bottom:10px;height:252px;padding:12px 14px}
+  body.is-replay .dock{display:grid;animation:sheetIn .5s var(--ease)}
+  body.is-replay .panel{display:none}
+  .collapse,.dock-title span{display:none}
+  .dock-close{display:grid;margin-left:auto}
+  .controls{flex-wrap:wrap;row-gap:8px}
+  .controls input[type=range]{flex:1 1 130px}
+  .counters span:nth-child(2){display:none}
+  .topbar{top:10px;right:10px}.topbar .pill.stat-pill{display:none}
+  .zoom{left:10px;right:auto;top:10px;transform:none;flex-direction:row}
+  .toasts{left:50%;bottom:calc(min(50vh,470px) + 22px);width:calc(100% - 24px)}
+  body.is-replay .toasts{bottom:274px}
+  .toast{white-space:normal;max-width:100%;border-radius:18px}
+  .sheet{top:10px;right:10px;bottom:10px;width:calc(100% - 20px)}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<canvas id="map"></canvas>
+<div class="vignette"></div>
+<div class="grain"></div>
+
+<aside class="panel glass ring" id="panel">
+  <div class="panel-scroll">
+    <div class="brand rise">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00F5D4"/><stop offset=".5" stop-color="#9B5DE5"/><stop offset="1" stop-color="#F15BB5"/></linearGradient></defs>
+        <rect x="1" y="1" width="46" height="46" rx="14" fill="rgba(255,255,255,.03)" stroke="url(#lg)" stroke-opacity=".55"/>
+        <path d="M12 33 L21 14 L36 19 L30 35 Z M21 14 L30 35" fill="none" stroke="url(#lg)" stroke-width="1.8" stroke-linejoin="round" opacity=".7"/>
+        <path class="route" d="M12 33 L21 14 L36 19" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="12" cy="33" r="3.3" fill="#00F5D4"/><circle cx="21" cy="14" r="2.6" fill="#00BBF9"/><circle cx="36" cy="19" r="3.3" fill="#F15BB5"/><circle cx="30" cy="35" r="2.6" fill="#9B5DE5"/>
+      </svg>
+      <div>
+        <div class="overline">NUST H-12 · CS-251 · Group 2</div>
+        <h1>Campus <span class="grad-text">Navigator</span></h1>
+      </div>
+    </div>
+    <div class="engine rise" style="animation-delay:.08s"><span class="pulse"></span>dijkstra_array · O(V²) · Python</div>
+
+    <div class="section-title rise" style="animation-delay:.14s"><span>Plan a walk</span><span id="hint-k"><kbd>⌘K</kbd></span></div>
+    <div class="route-form rise" style="animation-delay:.18s">
+      <div class="connector"></div>
+      <div class="field" data-role="source"><span class="dot"></span><label for="from">From</label><input id="from" autocomplete="off" spellcheck="false" placeholder="Choose a start"></div>
+      <div class="field" data-role="target"><span class="dot"></span><label for="to">To</label><input id="to" autocomplete="off" spellcheck="false" placeholder="Choose a destination"></div>
+      <button class="swap" id="swap" title="Swap (S)" aria-label="Swap start and destination"></button>
+    </div>
+    <div class="chips rise" id="chips" style="animation-delay:.22s"></div>
+    <div class="actions rise" style="animation-delay:.26s">
+      <button class="btn primary" id="btn-route"></button>
+      <button class="btn ghost" id="btn-watch"></button>
+    </div>
+    <div class="toggle rise" id="tgl-tree" style="animation-delay:.3s">
+      <div>Shortest-path tree<small>Every vertex's best route from the start</small></div><div class="switch"></div>
+    </div>
+
+    <div class="summary spot rise" id="summary" style="animation-delay:.34s">
+      <div class="label">Shortest walk</div>
+      <div class="route-name" id="sum-name">&nbsp;</div>
+      <div class="big"><b class="num" id="sum-dist">0</b><span>m</span></div>
+      <div class="stats">
+        <div class="stat"><b class="num" id="sum-time">0</b><span>min walk</span></div>
+        <div class="stat"><b class="num" id="sum-detour">0</b><span>vs straight line</span></div>
+        <div class="stat"><b class="num" id="sum-edges">0</b><span>edges</span></div>
+      </div>
+      <div class="compute" id="sum-compute"></div>
+    </div>
+
+    <div class="section-title"><span>Directions</span><span id="dir-count"></span></div>
+    <ol class="steps" id="steps"></ol>
+
+    <div class="foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL), downloaded <span id="osm-date"></span>. Routes computed by <code>src/dijkstra_array.py</code>.</div>
+  </div>
+</aside>
+
+<div class="topbar">
+  <span class="pill stat-pill"><b class="num" id="pill-v"></b> vertices</span>
+  <span class="pill stat-pill"><b class="num" id="pill-e"></b> edges</span>
+  <button class="pill" id="btn-validation"></button>
+  <button class="pill" id="btn-about"></button>
+</div>
+<div class="zoom glass">
+  <button id="zoom-in" title="Zoom in" aria-label="Zoom in"></button>
+  <button id="zoom-out" title="Zoom out" aria-label="Zoom out"></button>
+  <button id="zoom-fit" title="Fit campus (F)" aria-label="Fit campus"></button>
+</div>
+
+<section class="dock glass" id="dock">
+  <div class="dock-head">
+    <div class="dock-title"><b>dist[ ]</b><span id="dock-sub">the array every round scans in full</span></div>
+    <div class="legend">
+      <span><i style="background:rgba(120,130,170,.35)"></i>∞ not reached</span>
+      <span><i style="background:linear-gradient(90deg,rgba(0,187,249,.35),rgba(241,91,181,.35))"></i>tentative</span>
+      <span><i style="background:linear-gradient(90deg,#00f5d4,#9b5de5,#f15bb5)"></i>final</span>
+      <span><i style="background:#fff;box-shadow:0 0 8px #fff"></i>picked</span>
+    </div>
+    <button class="collapse" id="collapse" title="Hide / show" aria-label="Hide or show the array"></button>
+    <button class="collapse dock-close" id="dock-close" title="Back to the route" aria-label="Back to the route"></button>
+  </div>
+  <div class="dock-body">
+    <canvas id="strip"></canvas>
+    <div class="narration" id="narration"></div>
+    <div class="controls">
+      <button class="ctl" id="ctl-back" title="Previous round (←)" aria-label="Previous round"></button>
+      <button class="ctl play" id="ctl-play" title="Play / pause (space)" aria-label="Play or pause"></button>
+      <button class="ctl" id="ctl-next" title="Next round (→)" aria-label="Next round"></button>
+      <input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Round">
+      <div class="speeds" id="speeds"></div>
+      <div class="counters"><span>round <b class="num" id="c-round">0</b></span><span>scans <b class="num" id="c-scans">0</b></span><span>relaxed <b class="num" id="c-relax">0</b></span></div>
+    </div>
+  </div>
+</section>
+
+<div class="tooltip glass" id="tooltip"></div>
+<div class="menu glass" id="menu"></div>
+<div class="overlay" id="overlay"></div>
+<div class="palette glass" id="palette">
+  <div class="search"><span id="pal-icon"></span><input id="pal-input" placeholder="Search 52 places — schools, hostels, cafés, gates…" autocomplete="off" spellcheck="false"></div>
+  <div class="list" id="pal-list"></div>
+  <div class="hint"><span><kbd>↵</kbd> go here</span><span><kbd>⇧</kbd><kbd>↵</kbd> start here</span><span><kbd>esc</kbd> close</span></div>
+</div>
+<aside class="sheet glass" id="sheet-validation">
+  <header><h2>Validation</h2><button class="close" data-close aria-label="Close"></button></header>
+  <div class="body" id="validation-body"></div>
+</aside>
+<aside class="sheet glass" id="sheet-about">
+  <header><h2>About this navigator</h2><button class="close" data-close aria-label="Close"></button></header>
+  <div class="body" id="about-body"></div>
+</aside>
+<div class="toasts" id="toasts"></div>
+
+<div class="intro" id="intro">
+  <div class="box">
+    <div class="orb"><svg viewBox="0 0 48 48"><path d="M12 33 L21 14 L36 19" fill="none" stroke="url(#lg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="33" r="3.4" fill="#00F5D4"/><circle cx="21" cy="14" r="2.6" fill="#00BBF9"/><circle cx="36" cy="19" r="3.4" fill="#F15BB5"/></svg></div>
+    <h2>Campus <span class="grad-text">Navigator</span></h2>
+    <p id="intro-sub">loading the campus graph</p>
+    <div class="bar2"><i></i></div>
+  </div>
+</div>
+
+<script id="campus-data" type="application/json">__CAMPUS_DATA__</script>
+<script>
+"use strict";
+/* =====================================================================
+   Data. Everything here was computed by the Python code in case_study/:
+   the graph by build_campus_graph.py, and every route, distance and
+   replayed round by src/dijkstra_array.py (via build_navigator.py).
+   ===================================================================== */
+const D = JSON.parse(document.getElementById("campus-data").textContent);
+const N = D.meta.vertices, L = D.places.length;
+const PX = new Float64Array(N), PY = new Float64Array(N);
+for (let i = 0; i < N; i++) { PX[i] = D.pts[2 * i]; PY[i] = D.pts[2 * i + 1]; }
+const EDGES = D.edges.map(([u, v, w, name, kind, shape]) => {
+  let mx = 0, my = 0; const k = shape.length / 2;
+  for (let i = 0; i < shape.length; i += 2) { mx += shape[i]; my += shape[i + 1]; }
+  return { u, v, w, name, kind, shape, mx: mx / k, my: my / k };
+});
+const PLACE = new Map(D.places.map(p => [p.v, p]));
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FONT = getComputedStyle(document.body).fontFamily;
+
+// (a, b) -> cheapest stored path between them, oriented a -> b
+const BEST = new Map();
+EDGES.forEach((e, i) => {
+  for (const [a, b, rev] of [[e.u, e.v, false], [e.v, e.u, true]]) {
+    const key = a * N + b, cur = BEST.get(key);
+    if (!cur || e.w < EDGES[cur.i].w) BEST.set(key, { i, rev });
+  }
+});
+function seg(a, b) {
+  const r = BEST.get(a * N + b), e = EDGES[r.i];
+  if (!r.rev) return { e, pts: e.shape };
+  if (!e.rshape) { const s = e.shape, out = []; for (let i = s.length - 2; i >= 0; i -= 2) out.push(s[i], s[i + 1]); e.rshape = out; }
+  return { e, pts: e.rshape };
+}
+
+const RUNS = new Map();
+function run(src) {
+  if (!RUNS.has(src)) {
+    const r = D.runs[String(src)];
+    const lowStart = new Int32Array(r.lowN.length + 1);
+    for (let i = 0; i < r.lowN.length; i++) lowStart[i + 1] = lowStart[i] + r.lowN[i];
+    let maxDist = 1; for (const d of r.dist) if (d > maxDist) maxDist = d;
+    RUNS.set(src, Object.assign({ src, lowStart, maxDist }, r));
+  }
+  return RUNS.get(src);
+}
+
+let BX0 = Infinity, BY0 = Infinity, BX1 = -Infinity, BY1 = -Infinity;
+for (let i = 0; i < N; i++) { BX0 = Math.min(BX0, PX[i]); BX1 = Math.max(BX1, PX[i]); BY0 = Math.min(BY0, PY[i]); BY1 = Math.max(BY1, PY[i]); }
+const CX = (BX0 + BX1) / 2, CY = (BY0 + BY1) / 2;
+const BOUND = Math.hypot(BX1 - BX0, BY1 - BY0) / 2;
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const minutes = m => m / D.meta.walkingSpeed / 60;
+const vname = v => v < L ? PLACE.get(v).name : `junction ${v}`;
+
+const RAMP = [[0, 245, 212], [0, 187, 249], [155, 93, 229], [241, 91, 181], [254, 228, 64]];
+function ramp(t) {
+  t = clamp(t, 0, 1) * 4; const i = Math.min(3, Math.floor(t)), f = t - i, a = RAMP[i], b = RAMP[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+const RAMP_CSS = Array.from({ length: 64 }, (_, i) => { const c = ramp(i / 63); return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; });
+const rampCss = t => RAMP_CSS[Math.round(clamp(t, 0, 1) * 63)];
+const KIND = {
+  gate: ["Gate", "#FBBF24"], academic: ["Academic", "#22D3EE"], facility: ["Facility", "#A78BFA"], food: ["Food & café", "#F472B6"],
+  hostel: ["Hostel", "#818CF8"], sports: ["Sports", "#34D399"], mosque: ["Mosque", "#2DD4BF"], nature: ["Outdoors", "#38BDF8"],
+};
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
+const SPRITES = new Map();
+function sprite(rgb) {
+  const key = rgb.map(c => c | 0).join(",");
+  if (!SPRITES.has(key)) {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, `rgba(${key},1)`); grd.addColorStop(.22, `rgba(${key},.55)`); grd.addColorStop(.55, `rgba(${key},.12)`); grd.addColorStop(1, `rgba(${key},0)`);
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64); SPRITES.set(key, c);
+  }
+  return SPRITES.get(key);
+}
+const SPR_RAMP = Array.from({ length: 32 }, (_, i) => sprite(ramp(i / 31)));
+const sprRamp = t => SPR_RAMP[Math.round(clamp(t, 0, 1) * 31)];
+const SPR_WHITE = sprite([255, 255, 255]);
+
+const ICON = {
+  route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5l8 7-8 7M18 5v14"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5l-8 7 8 7M6 5v14"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3.5-3.5M7 20l3.5-3.5M17 20V4M17 4l-3.5 3.5M17 4l3.5 3.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',
+  start: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+  chip: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></svg>',
+};
+
+/* =====================================================================
+   Canvas, camera and the viewport left free by the panels
+   ===================================================================== */
+const canvas = $("map"), ctx = canvas.getContext("2d");
+const strip = $("strip"), sctx = strip.getContext("2d");
+const base = document.createElement("canvas"), bctx = base.getContext("2d");
+let W = 0, H = 0, DPR = 1, SW = 0, SH = 0;
+const cam = { x: CX, y: CY, s: .3 }, goal = { x: CX, y: CY, s: .3 };
+let baseKey = "";
+
+// the part of the screen the map can use: clear of the panel, the dock, the top bar
+// and a 34 px strip kept free for the scale bar (floor = top of whatever covers the bottom)
+function viewport() {
+  const panel = $("panel").getBoundingClientRect(), dock = $("dock").getBoundingClientRect();
+  if (innerWidth > 820) {
+    const floor = dock.top - 6;
+    return { x0: panel.right + 16, y0: 72, x1: innerWidth - 74, y1: Math.max(140, floor - 44), top: 8, floor };
+  }
+  const floor = [panel, dock].filter(r => r.height > 0).reduce((m, r) => Math.min(m, r.top), innerHeight) - 4;
+  return { x0: 14, y0: 70, x1: innerWidth - 14, y1: Math.max(110, floor - 44), top: 58, floor };
+}
+function viewCentre() { const v = viewport(); return [(v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2]; }
+const sx = x => (x - cam.x) * cam.s + VC[0];
+const sy = y => VC[1] - (y - cam.y) * cam.s;
+let VC = [0, 0];
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  for (const c of [canvas, base]) { c.width = W * DPR; c.height = H * DPR; }
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  resizeStrip(); VC = viewCentre(); baseKey = "";
+}
+function resizeStrip() {
+  const r = strip.getBoundingClientRect(); SW = r.width; SH = r.height;
+  strip.width = Math.max(1, SW * DPR); strip.height = Math.max(1, SH * DPR);
+}
+new ResizeObserver(resizeStrip).observe(strip);
+function fitTo(x0, y0, x1, y1, pad = 60, instant = false) {
+  const v = viewport();
+  const s = Math.min((v.x1 - v.x0 - 2 * pad) / Math.max(x1 - x0, 1), (v.y1 - v.y0 - 2 * pad) / Math.max(y1 - y0, 1));
+  goal.x = (x0 + x1) / 2; goal.y = (y0 + y1) / 2; goal.s = clamp(s, .12, 6);
+  if (instant) Object.assign(cam, goal);
+}
+const fitCampus = instant => fitTo(BX0, BY0, BX1, BY1, 12, instant);
+function zoomAt(factor, px, py) {
+  const s = clamp(goal.s * factor, .12, 8);
+  const wx = goal.x + (px - VC[0]) / goal.s, wy = goal.y - (py - VC[1]) / goal.s;
+  goal.x = wx - (px - VC[0]) / s; goal.y = wy + (py - VC[1]) / s; goal.s = s;
+}
+function updateCamera(dt) {
+  const k = 1 - Math.exp(-dt * 7.5);
+  cam.x = lerp(cam.x, goal.x, k); cam.y = lerp(cam.y, goal.y, k); cam.s = lerp(cam.s, goal.s, k);
+  if (Math.abs(cam.s - goal.s) < 1e-4 && Math.abs(cam.x - goal.x) < .05 && Math.abs(cam.y - goal.y) < .05) Object.assign(cam, goal);
+}
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const S = {
+  src: D.featured[0], dst: D.featured[1],
+  mode: "route",          // "route" | "replay"
+  tree: false, route: null, routeT0: 0,
+  replay: null, playing: false, rps: 100,
+  hoverV: -1, hoverLeg: null, stripHover: -1,
+  introT0: Infinity, introDone: false, screen: [],
+};
+const SPEEDS = [["½×", 2], ["1×", 10], ["3×", 30], ["10×", 100], ["40×", 400]];
+
+/* ---------- routes and directions (same rules as case_study/campus.py) ---------- */
+function buildRoute(src, dst) {
+  const r = run(src);
+  if (r.dist[dst] < 0) return null;
+  const path = [dst];
+  while (path[path.length - 1] !== src) path.push(r.pred[path[path.length - 1]]);
+  path.reverse();
+  const pts = [[PX[src], PY[src]]], edgeStart = [0];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const p = seg(path[i], path[i + 1]).pts;
+    for (let j = 2; j < p.length; j += 2) pts.push([p[j], p[j + 1]]);
+    edgeStart.push(pts.length - 1);
+  }
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { src, dst, path, pts, edgeStart, cum, len: cum[cum.length - 1], dist: r.dist[dst], box: [x0, y0, x1, y1], legs: legs(path) };
+}
+function labelOf(e) { return e.kind === 2 ? null : e.name >= 0 ? D.names[e.name] : (e.kind === 0 ? "campus road" : "footpath"); }
+const bearing = (x0, y0, x1, y1) => ((Math.atan2(x1 - x0, y1 - y0) * 180 / Math.PI) + 360) % 360;
+function legs(path) {
+  const out = []; let pending = 0;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const { e, pts } = seg(path[i], path[i + 1]), label = labelOf(e), n = pts.length;
+    if (label === null) { if (out.length) { out[out.length - 1].m += e.w; out[out.length - 1].end = i + 1; } else pending += e.w; continue; }
+    const sb = bearing(pts[0], pts[1], pts[2], pts[3]), eb = bearing(pts[n - 4], pts[n - 3], pts[n - 2], pts[n - 1]);
+    const last = out[out.length - 1];
+    if (last && last.label === label) { last.m += e.w; last.eb = eb; last.end = i + 1; }
+    else { out.push({ label, m: e.w + pending, sb, eb, start: out.length ? i : 0, end: i + 1 }); pending = 0; }
+  }
+  const merged = [];
+  for (const leg of out) {
+    const last = merged[merged.length - 1];
+    if (last && (leg.m < D.meta.shortLegM || last.label === leg.label)) { last.m += leg.m; last.eb = leg.eb; last.end = leg.end; }
+    else merged.push(Object.assign({}, leg));
+  }
+  return merged;
+}
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+const the = label => /^[A-Z]/.test(label) ? label : `the ${label}`;
+function turn(incoming, outgoing) {
+  const change = ((outgoing - incoming + 540) % 360) - 180, side = change > 0 ? "right" : "left", size = Math.abs(change);
+  const text = size < 25 ? "Continue straight" : size < 60 ? `Bear ${side}` : size < 150 ? `Turn ${side}` : "Make a U-turn";
+  return { text, change };
+}
+
+/* =====================================================================
+   Replay of the recorded rounds
+   ===================================================================== */
+function makeReplay(src) {
+  const R = { r: run(src), src, k: 0, p: 0, tent: new Float64Array(N).fill(Infinity), fin: new Uint8Array(N),
+              finAt: new Float64Array(N).fill(-1e9), pulses: [], lastU: -1, lastAt: -1e9, hitTarget: false };
+  R.tent[src] = 0;
+  return R;
+}
+function applyRound(R, now) {
+  const r = R.r;
+  if (R.k >= r.order.length) return false;
+  const u = r.order[R.k], du = r.dist[u];
+  R.fin[u] = 1; R.finAt[u] = now;
+  for (let j = r.lowStart[R.k]; j < r.lowStart[R.k + 1]; j++) {
+    const v = r.low[j]; R.tent[v] = du + seg(u, v).e.w;
+    if (now > 0) R.pulses.push({ u, v, t: now });
+  }
+  R.k++; R.lastU = u; R.lastAt = now;
+  return true;
+}
+function seekReplay(k) {
+  const R = makeReplay(S.src);
+  k = clamp(k, 0, R.r.order.length);
+  while (R.k < k) applyRound(R, -1e9);
+  R.p = R.k; R.hitTarget = R.fin[S.dst] === 1;
+  if (R.k) { R.lastU = R.r.order[R.k - 1]; R.lastAt = performance.now() - 200; }
+  S.replay = R;
+}
+const replayDone = () => S.replay && S.replay.k >= S.replay.r.order.length;
+
+/* =====================================================================
+   Drawing the map
+   ===================================================================== */
+function polyPath(c, flat) {
+  c.moveTo(sx(flat[0]), sy(flat[1]));
+  for (let i = 2; i < flat.length; i += 2) c.lineTo(sx(flat[i]), sy(flat[i + 1]));
+}
+function revealAlpha(x, y, r) { return r === Infinity ? 1 : clamp((r - Math.hypot(x - CX, y - CY)) / 140, 0, 1); }
+
+function drawBase(c, revealR) {
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const A = D.areas, s = cam.s;
+  // campus ground + blueprint grid
+  c.beginPath(); polyPath(c, A.boundary); c.closePath();
+  const ground = c.createRadialGradient(sx(CX), sy(CY), 0, sx(CX), sy(CY), BOUND * s * 1.2);
+  ground.addColorStop(0, "rgba(90,100,220,.075)"); ground.addColorStop(1, "rgba(90,100,220,.02)");
+  c.fillStyle = ground; c.fill();
+  c.save(); c.clip();
+  const step = s > 1.2 ? 50 : 100;
+  c.strokeStyle = "rgba(150,165,255,.045)"; c.lineWidth = 1; c.beginPath();
+  for (let x = Math.floor(BX0 / step) * step; x <= BX1 + step; x += step) { c.moveTo(sx(x), sy(BY0 - 200)); c.lineTo(sx(x), sy(BY1 + 200)); }
+  for (let y = Math.floor(BY0 / step) * step; y <= BY1 + step; y += step) { c.moveTo(sx(BX0 - 200), sy(y)); c.lineTo(sx(BX1 + 200), sy(y)); }
+  c.stroke(); c.restore();
+  c.beginPath(); polyPath(c, A.boundary); c.closePath();
+  c.setLineDash([5, 5]); c.strokeStyle = "rgba(129,140,248,.30)"; c.lineWidth = 1.1; c.stroke(); c.setLineDash([]);
+
+  for (const g of A.green) { const a = revealAlpha(g[0], g[1], revealR); if (!a) continue; c.globalAlpha = a; c.beginPath(); polyPath(c, g); c.closePath(); c.fillStyle = "rgba(16,185,129,.055)"; c.fill(); }
+  for (const w of A.water) {
+    const a = revealAlpha(w[0], w[1], revealR); if (!a) continue; c.globalAlpha = a;
+    c.beginPath(); polyPath(c, w); c.closePath();
+    const g = c.createLinearGradient(sx(w[0]) - 60, sy(w[1]) - 60, sx(w[0]) + 120, sy(w[1]) + 120);
+    g.addColorStop(0, "rgba(0,187,249,.22)"); g.addColorStop(1, "rgba(0,245,212,.10)");
+    c.fillStyle = g; c.fill(); c.strokeStyle = "rgba(0,245,212,.28)"; c.lineWidth = 1; c.stroke();
+  }
+  // buildings with a soft drop shadow for depth
+  const lift = clamp(s * 3, 1, 4);
+  for (const b of A.buildings) {
+    const a = revealAlpha(b[0], b[1], revealR); if (!a) continue; c.globalAlpha = a;
+    c.beginPath(); c.moveTo(sx(b[0]) + lift, sy(b[1]) + lift);
+    for (let i = 2; i < b.length; i += 2) c.lineTo(sx(b[i]) + lift, sy(b[i + 1]) + lift);
+    c.closePath(); c.fillStyle = "rgba(0,0,0,.35)"; c.fill();
+    c.beginPath(); polyPath(c, b); c.closePath();
+    c.fillStyle = "rgba(128,142,230,.085)"; c.fill(); c.strokeStyle = "rgba(150,165,255,.17)"; c.lineWidth = .7; c.stroke();
+  }
+  // walkways
+  const roadW = clamp(s * 5, 1, 7), footW = clamp(s * 2.6, .7, 3.6);
+  c.lineCap = "round"; c.lineJoin = "round";
+  for (const pass of [0, 1]) {
+    for (const e of EDGES) {
+      if (e.kind === 2) continue;
+      const a = revealAlpha(e.mx, e.my, revealR); if (!a) continue;
+      c.globalAlpha = a; c.beginPath(); polyPath(c, e.shape);
+      if (pass === 0) { if (s < .55) continue; c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = (e.kind === 0 ? roadW : footW) + 2.2; }
+      else if (e.kind === 0) { c.strokeStyle = "rgba(128,146,232,.36)"; c.lineWidth = roadW; }
+      else { c.strokeStyle = "rgba(128,146,232,.24)"; c.lineWidth = footW; }
+      c.stroke();
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function strokePartial(c, pts, cum, upto) {
+  c.beginPath(); c.moveTo(sx(pts[0][0]), sy(pts[0][1]));
+  for (let i = 1; i < pts.length; i++) {
+    if (cum[i] <= upto) { c.lineTo(sx(pts[i][0]), sy(pts[i][1])); continue; }
+    const f = (upto - cum[i - 1]) / Math.max(cum[i] - cum[i - 1], 1e-9);
+    c.lineTo(sx(lerp(pts[i - 1][0], pts[i][0], f)), sy(lerp(pts[i - 1][1], pts[i][1], f)));
+    break;
+  }
+}
+function pointAt(route, d) {
+  const { pts, cum } = route; let i = 1;
+  while (i < cum.length - 1 && cum[i] < d) i++;
+  const f = clamp((d - cum[i - 1]) / Math.max(cum[i] - cum[i - 1], 1e-9), 0, 1);
+  return [lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)];
+}
+
+function drawTree(r, now, onlyFinal) {
+  const R = S.replay, max = r.maxDist;
+  const buckets = Array.from({ length: 24 }, () => []);
+  for (let v = 0; v < N; v++) {
+    const u = r.pred[v]; if (u < 0) continue;
+    if (onlyFinal && !R.fin[v]) continue;
+    buckets[Math.round(clamp(r.dist[v] / max, 0, 1) * 23)].push(v);
+  }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.globalCompositeOperation = "lighter";
+  for (const [lw, alpha] of [[clamp(cam.s * 9, 3, 9), .10], [clamp(cam.s * 3.4, 1.3, 3.4), .9]]) {
+    ctx.globalAlpha = alpha; ctx.lineWidth = lw;
+    buckets.forEach((vs, b) => {
+      if (!vs.length) return;
+      ctx.strokeStyle = RAMP_CSS[Math.round(b / 23 * 63)]; ctx.beginPath();
+      for (const v of vs) {
+        const age = onlyFinal ? now - R.finAt[v] : 1e9, p = seg(r.pred[v], v).pts;
+        if (age < 320) {                                   // grow the edge that was just finalized
+          const f = easeOut(age / 320), n = p.length / 2, upto = Math.max(1, Math.floor(f * (n - 1)));
+          ctx.moveTo(sx(p[0]), sy(p[1]));
+          for (let i = 1; i <= upto; i++) ctx.lineTo(sx(p[2 * i]), sy(p[2 * i + 1]));
+        } else polyPath(ctx, p);
+      }
+      ctx.stroke();
+    });
+  }
+  if (!onlyFinal) {                                        // flowing dashes: distance grows outward
+    ctx.globalAlpha = .55; ctx.lineWidth = clamp(cam.s * 1.8, .8, 2); ctx.strokeStyle = "rgba(255,255,255,.75)";
+    ctx.setLineDash([2, 16]); ctx.lineDashOffset = -now * .028; ctx.beginPath();
+    for (let v = 0; v < N; v++) if (r.pred[v] >= 0) polyPath(ctx, seg(r.pred[v], v).pts);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+
+function drawReplay(now) {
+  const R = S.replay, r = R.r, max = r.maxDist;
+  drawTree(r, now, true);
+  ctx.globalCompositeOperation = "lighter";
+  // relaxation pulses running along the edges that lowered a distance
+  R.pulses = R.pulses.filter(p => now - p.t < 650);
+  for (const p of R.pulses) {
+    const age = (now - p.t) / 650, pts = seg(p.u, p.v).pts, n = pts.length / 2;
+    ctx.globalAlpha = (1 - age) * .9; ctx.strokeStyle = "rgba(254,228,64,1)"; ctx.lineWidth = clamp(cam.s * 3, 1.2, 3);
+    ctx.beginPath(); polyPath(ctx, pts); ctx.stroke();
+    const f = clamp(age * 1.6, 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(f)), t = f - i;
+    const x = sx(lerp(pts[2 * i], pts[2 * i + 2], t)), y = sy(lerp(pts[2 * i + 1], pts[2 * i + 3], t));
+    ctx.globalAlpha = 1 - age; ctx.drawImage(SPR_WHITE, x - 9, y - 9, 18, 18);
+  }
+  // frontier: tentative distances waiting in the array
+  const pulse = .55 + .25 * Math.sin(now / 220);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineWidth = 1.4;
+  for (let v = 0; v < N; v++) {
+    if (R.fin[v] || R.tent[v] === Infinity) continue;
+    ctx.globalAlpha = pulse; ctx.strokeStyle = rampCss(R.tent[v] / max);
+    ctx.beginPath(); ctx.arc(sx(PX[v]), sy(PY[v]), clamp(cam.s * 6, 2.5, 6), 0, 7); ctx.stroke();
+  }
+  // finalized vertices, popping as they are picked
+  ctx.globalCompositeOperation = "lighter";
+  const sz = clamp(cam.s * 26, 9, 26);
+  for (let v = 0; v < N; v++) {
+    if (!R.fin[v]) continue;
+    const age = now - R.finAt[v], pop = age < 450 ? 1 + 2.2 * Math.pow(1 - age / 450, 2) : 1;
+    ctx.globalAlpha = age < 450 ? 1 : .7;
+    const d = sz * pop; ctx.drawImage(sprRamp(r.dist[v] / max), sx(PX[v]) - d / 2, sy(PY[v]) - d / 2, d, d);
+  }
+  // the vertex picked by the latest scan
+  if (R.lastU >= 0) {
+    const age = now - R.lastAt, x = sx(PX[R.lastU]), y = sy(PY[R.lastU]);
+    ctx.globalAlpha = 1; ctx.drawImage(SPR_WHITE, x - 16, y - 16, 32, 32);
+    if (age < 700) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1 - age / 700; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 6 + age / 700 * 30, 0, 7); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+
+function drawRoute(now) {
+  const R = S.route; if (!R || R.len === 0) return;
+  const t = REDUCED ? 1 : clamp((now - S.routeT0) / 1400, 0, 1), upto = easeInOut(t) * R.len;
+  const a = R.pts[0], b = R.pts[R.pts.length - 1];
+  ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.globalCompositeOperation = "lighter";
+  for (const [lw, al, col] of [[22, .07, "241,91,181"], [12, .14, "155,93,229"], [6, .28, "0,187,249"]]) {
+    ctx.strokeStyle = `rgba(${col},${al})`; ctx.lineWidth = lw; strokePartial(ctx, R.pts, R.cum, upto); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  const g = ctx.createLinearGradient(sx(a[0]), sy(a[1]), sx(b[0]), sy(b[1]));
+  g.addColorStop(0, "#00F5D4"); g.addColorStop(.45, "#8BA3FF"); g.addColorStop(1, "#F15BB5");
+  ctx.shadowColor = "rgba(241,91,181,.9)"; ctx.shadowBlur = 18;
+  ctx.strokeStyle = g; ctx.lineWidth = 4; strokePartial(ctx, R.pts, R.cum, upto); ctx.stroke();
+  ctx.shadowBlur = 0;
+  if (t >= 1) {
+    ctx.setLineDash([1.5, 13]); ctx.lineDashOffset = -now * .035;
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2.2; strokePartial(ctx, R.pts, R.cum, R.len); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (S.hoverLeg) {                                        // directions step under the mouse
+    const p0 = R.edgeStart[S.hoverLeg.start], p1 = R.edgeStart[S.hoverLeg.end];
+    const sub = R.pts.slice(p0, p1 + 1), cum = R.cum.slice(p0, p1 + 1).map(c => c - R.cum[p0]);
+    ctx.shadowColor = "rgba(254,228,64,1)"; ctx.shadowBlur = 20; ctx.strokeStyle = "#FEE440"; ctx.lineWidth = 6.5;
+    strokePartial(ctx, sub, cum, Infinity); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  if (t >= 1 && !REDUCED) {                                // a comet walking the route
+    const period = 2600 + R.len * 1.6, f = ((now - S.routeT0 - 1400) % period) / period, head = f * R.len, tail = Math.min(R.len * .16, 260);
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 14; i >= 1; i--) {
+      const d0 = head - tail * i / 14, d1 = head - tail * (i - 1) / 14; if (d1 < 0) continue;
+      const p0 = pointAt(R, Math.max(0, d0)), p1 = pointAt(R, d1);
+      ctx.globalAlpha = (1 - i / 14) * .95; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 + 4 * (1 - i / 14);
+      ctx.beginPath(); ctx.moveTo(sx(p0[0]), sy(p0[1])); ctx.lineTo(sx(p1[0]), sy(p1[1])); ctx.stroke();
+    }
+    const h = pointAt(R, head); ctx.globalAlpha = 1;
+    ctx.drawImage(SPR_WHITE, sx(h[0]) - 18, sy(h[1]) - 18, 36, 36);
+    ctx.drawImage(sprite(ramp(f)), sx(h[0]) - 34, sy(h[1]) - 34, 68, 68);
+  }
+  ctx.restore();
+}
+
+function drawMarker(v, rgb, now, phase) {
+  const x = sx(PX[v]), y = sy(PY[v]), col = rgb.join(",");
+  ctx.save();
+  if (!REDUCED) for (let i = 0; i < 3; i++) {
+    const t = ((now / 2400 + i / 3 + phase) % 1);
+    ctx.globalAlpha = (1 - t) * .7; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x, y, 8 + t * 34, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "lighter"; ctx.drawImage(sprite(rgb), x - 30, y - 30, 60, 60);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function label(text, x, y, opts, placed, area) {
+  ctx.font = `${opts.weight || 600} ${opts.size || 11.5}px ${FONT}`;
+  const w = ctx.measureText(text).width + 16, h = (opts.size || 11.5) + 11;
+  const bx = x + 10, by = y - h / 2;
+  if (area && (bx < area[0] || bx + w > area[2] || by < area[1] || by + h > area[3])) return;
+  for (const p of placed) if (bx < p[2] && bx + w > p[0] && by < p[3] && by + h > p[1]) return;
+  placed.push([bx, by, bx + w, by + h]);
+  ctx.fillStyle = opts.bg || "rgba(8,11,24,.78)"; ctx.strokeStyle = opts.border || "rgba(160,172,255,.16)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(bx, by, w, h, h / 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = opts.color || "#E6EBFA"; ctx.textBaseline = "middle"; ctx.fillText(text, bx + 8, by + h / 2 + .5);
+}
+
+function drawLandmarks(now) {
+  const intro = S.introDone ? 1 : clamp((now - S.introT0 - 500) / 900, 0, 1);
+  S.screen = [];
+  ctx.globalCompositeOperation = "lighter";
+  for (const p of D.places) {
+    const x = sx(PX[p.v]), y = sy(PY[p.v]); S.screen.push([p.v, x, y]);
+    const rgb = hexRgb(KIND[p.kind][1]), hov = p.v === S.hoverV || p.v === S.stripHover, sz = (hov ? 48 : 30) * easeOut(intro);
+    ctx.globalAlpha = .9; ctx.drawImage(sprite(rgb), x - sz / 2, y - sz / 2, sz, sz);
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  for (const p of D.places) {
+    const x = sx(PX[p.v]), y = sy(PY[p.v]), hov = p.v === S.hoverV || p.v === S.stripHover;
+    ctx.fillStyle = KIND[p.kind][1]; ctx.beginPath(); ctx.arc(x, y, (hov ? 5.8 : 4.2) * easeOut(intro), 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 1.5 * easeOut(intro), 0, 7); ctx.fill();
+  }
+  if (intro > 0) { drawMarker(S.src, [0, 245, 212], now, 0); if (S.dst >= 0 && S.dst !== S.src) drawMarker(S.dst, [241, 91, 181], now, .5); }
+  if (intro < 1) return;
+  const placed = [scaleRect()], v = viewport();
+  const area = [v.x0 - 6, v.top, innerWidth - 8, v.floor];
+  const order = [S.src, S.dst, S.hoverV, S.stripHover].filter(v => v >= 0 && v < L);
+  const opts = v => v === S.src ? { color: "#06121A", bg: "rgba(0,245,212,.92)", border: "rgba(255,255,255,.4)", weight: 700, size: 12 }
+    : v === S.dst ? { color: "#1A0612", bg: "rgba(241,91,181,.95)", border: "rgba(255,255,255,.4)", weight: 700, size: 12 } : {};
+  for (const v of order) label(PLACE.get(v).short, sx(PX[v]), sy(PY[v]), opts(v), placed);
+  const more = cam.s > .5 ? D.places : D.places.filter(p => p.kind === "gate" || MAJOR.has(p.short));
+  for (const p of more) if (!order.includes(p.v)) label(p.short, sx(PX[p.v]), sy(PY[p.v]), { color: "#cdd5f2", size: 11 }, placed, area);
+}
+
+const MAJOR = new Set(["SEECS", "SMME", "NBS", "S3H", "NICE", "C1", "Library", "Medical Center", "Sports Complex", "NUST Lake", "Rumi", "Fatima"]);
+function scaleGeom() {
+  const v = viewport(), target = 120 / cam.s, nice = [20, 50, 100, 200, 250, 500, 1000];
+  const m = nice.find(n => n >= target * .6) || 1000;
+  return { m, px: m * cam.s, x: v.x0 + 18, y: v.y1 + 24 };
+}
+function scaleRect() { const g = scaleGeom(); return [g.x - 6, g.y - 40, g.x + g.px + 40, g.y + 6]; }
+function drawScale() {
+  const { m, px, x, y } = scaleGeom();
+  ctx.save();
+  const g = ctx.createLinearGradient(x, 0, x + px, 0); g.addColorStop(0, "#00F5D4"); g.addColorStop(1, "#9B5DE5");
+  ctx.fillStyle = g; ctx.globalAlpha = .9; ctx.beginPath(); ctx.roundRect(x, y - 3, px, 4, 2); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = "#AEB8DA"; ctx.font = `600 11px ${FONT}`;
+  ctx.textBaseline = "bottom"; ctx.fillText(m >= 1000 ? `${m / 1000} km` : `${m} m`, x, y - 8);
+  const nx = x + px + 26;                                   // north arrow
+  ctx.strokeStyle = "#AEB8DA"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(nx, y); ctx.lineTo(nx, y - 18); ctx.moveTo(nx - 5, y - 12); ctx.lineTo(nx, y - 18); ctx.lineTo(nx + 5, y - 12); ctx.stroke();
+  ctx.fillText("N", nx - 4, y - 21);
+  ctx.restore();
+}
+
+function drawBeam(now) {
+  // a beam from the picked cell of the array to its vertex on the map (slow speeds only)
+  const R = S.replay; if (S.mode !== "replay" || !R || R.lastU < 0 || S.rps > 30 || $("dock").classList.contains("collapsed")) return;
+  const age = now - R.lastAt; if (age > 900) return;
+  const r = strip.getBoundingClientRect(), cx = r.left + (R.lastU + .5) / N * r.width, cy = r.top + 6;
+  const x = sx(PX[R.lastU]), y = sy(PY[R.lastU]);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1 - age / 900;
+  const g = ctx.createLinearGradient(cx, cy, x, y); g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(254,228,64,.2)");
+  ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.setLineDash([3, 5]); ctx.lineDashOffset = -now * .05;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.bezierCurveTo(cx, cy - 120, x, y + 120, x, y); ctx.stroke();
+  ctx.restore();
+}
+
+function render(now) {
+  VC = viewCentre();
+  if (!S.introDone && now - S.introT0 >= 1700) S.introDone = true;
+  const revealR = S.introDone ? Infinity : easeOut(clamp((now - S.introT0) / 1600, 0, 1)) * (BOUND + 200);
+  const key = `${cam.x.toFixed(2)},${cam.y.toFixed(2)},${cam.s.toFixed(5)},${W},${H},${VC}`;
+  if (revealR !== Infinity || key !== baseKey) { drawBase(bctx, revealR); baseKey = revealR === Infinity ? key : ""; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(base, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (revealR !== Infinity) {                               // the scanning ring of the intro
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    const g = ctx.createRadialGradient(sx(CX), sy(CY), Math.max(0, revealR * cam.s - 40), sx(CX), sy(CY), revealR * cam.s);
+    g.addColorStop(0, "rgba(0,245,212,0)"); g.addColorStop(.85, "rgba(0,245,212,.10)"); g.addColorStop(1, "rgba(155,93,229,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  if (S.mode === "replay" && S.replay) drawReplay(now);
+  else if (S.tree) drawTree(run(S.src), now, false);
+  if (S.route && (S.mode !== "replay" || replayDone())) drawRoute(now);
+  drawLandmarks(now);
+  drawBeam(now);
+  drawScale();
+}
+
+/* =====================================================================
+   The array strip: dist[] as bars, one per vertex
+   ===================================================================== */
+function renderStrip(now) {
+  if (!SW) return;
+  const c = sctx; c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, SW, SH);
+  const replay = S.mode === "replay" && S.replay, r = replay ? S.replay.r : run(S.src), R = S.replay, max = r.maxDist;
+  const bw = SW / N, top = 8, hMax = SH - top - 6, gap = bw > 2.5 ? .6 : 0;
+  c.strokeStyle = "rgba(150,165,255,.06)"; c.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { const y = top + hMax * i / 4; c.beginPath(); c.moveTo(0, y); c.lineTo(SW, y); c.stroke(); }
+  c.fillStyle = "rgba(150,165,255,.08)"; c.fillRect(0, 0, L * bw, SH);          // landmark section
+  for (let v = 0; v < N; v++) {
+    let state = 0, val = 0;
+    if (replay) { if (R.fin[v]) { state = 2; val = r.dist[v]; } else if (R.tent[v] < Infinity) { state = 1; val = R.tent[v]; } }
+    else if (r.dist[v] >= 0) { state = 2; val = r.dist[v]; }
+    const x = v * bw;
+    if (state === 0) { c.fillStyle = "rgba(120,130,170,.22)"; c.fillRect(x, SH - 9, Math.max(bw - gap, .6), 3); continue; }
+    const h = 3 + (hMax - 3) * val / max, col = rampCss(val / max);
+    c.globalAlpha = state === 2 ? .95 : .3; c.fillStyle = col; c.fillRect(x, SH - 6 - h, Math.max(bw - gap, .7), h);
+    if (state === 1) { c.globalAlpha = 1; c.fillRect(x, SH - 6 - h, Math.max(bw - gap, .7), 2); }
+  }
+  c.globalAlpha = 1;
+  if (replay) {
+    const k = R.k, order = r.order;
+    if (k < order.length && S.playing && S.rps <= 30) {     // the scan sweeping across the array
+      const f = clamp(R.p - k, 0, 1), ci = Math.floor(f * N);
+      let best = -1;
+      for (let v = 0; v <= Math.min(ci, N - 1); v++) if (!R.fin[v] && R.tent[v] < Infinity && (best < 0 || R.tent[v] < R.tent[best])) best = v;
+      const x = (ci + .5) * bw, g = c.createLinearGradient(x - 40, 0, x, 0);
+      g.addColorStop(0, "rgba(0,245,212,0)"); g.addColorStop(1, "rgba(0,245,212,.35)");
+      c.fillStyle = g; c.fillRect(x - 40, 0, 40, SH); c.fillStyle = "#00F5D4"; c.fillRect(x - .75, 0, 1.5, SH);
+      if (best >= 0) {
+        const bx = (best + .5) * bw, h = 3 + (hMax - 3) * R.tent[best] / max;
+        c.fillStyle = "#FEE440"; c.beginPath(); c.moveTo(bx, SH - 10 - h); c.lineTo(bx - 5, SH - 18 - h); c.lineTo(bx + 5, SH - 18 - h); c.closePath(); c.fill();
+      }
+    }
+    if (R.lastU >= 0) {
+      const u = R.lastU, x = (u + .5) * bw, h = 3 + (hMax - 3) * r.dist[u] / max, age = now - R.lastAt;
+      c.save(); c.shadowColor = "#fff"; c.shadowBlur = 14; c.fillStyle = "#fff"; c.fillRect(x - Math.max(bw, 2) / 2, SH - 6 - h, Math.max(bw, 2), h); c.restore();
+      if (age < 600) { c.globalAlpha = 1 - age / 600; c.strokeStyle = "#fff"; c.beginPath(); c.arc(x, SH - 6 - h, 4 + age / 40, 0, 7); c.stroke(); c.globalAlpha = 1; }
+    }
+  }
+  if (S.stripHover >= 0) { const x = (S.stripHover + .5) * bw; c.fillStyle = "rgba(254,228,64,.9)"; c.fillRect(x - .75, 0, 1.5, SH); }
+  c.font = `600 9.5px ${FONT}`; c.fillStyle = "rgba(174,184,218,.75)"; c.textBaseline = "top";
+  if (L * bw > c.measureText("landmarks").width + 12) { c.fillText("landmarks", 6, 6); c.fillText("junctions, west → east", L * bw + 8, 6); }
+  else c.fillText(`${L} landmarks, then junctions west → east`, 6, 6);
+}
+
+/* =====================================================================
+   Panel, dock and overlays
+   ===================================================================== */
+function countUp(el, to, fmtFn, dur = 900) {
+  const from = parseFloat(el.dataset.v || "0"), t0 = performance.now(); el.dataset.v = to;
+  if (REDUCED) { el.textContent = fmtFn(to); return; }
+  (function tick(now) { const t = clamp((now - t0) / dur, 0, 1); el.textContent = fmtFn(lerp(from, to, easeOut(t))); if (t < 1) requestAnimationFrame(tick); })(t0);
+}
+function updatePanel() {
+  const R = S.route, r = run(S.src), src = PLACE.get(S.src), dst = PLACE.get(S.dst);
+  $("from").value = src ? src.name : ""; $("to").value = dst ? dst.name : "";
+  const steps = $("steps"); steps.innerHTML = "";
+  if (!R) { $("sum-name").textContent = "Choose where you are going"; countUp($("sum-dist"), 0, fmt); $("dir-count").textContent = ""; return; }
+  $("sum-name").innerHTML = `${src.short} <span style="color:var(--faint)">→</span> ${dst.name}`;
+  const straight = Math.hypot(PX[S.src] - PX[S.dst], PY[S.src] - PY[S.dst]);
+  countUp($("sum-dist"), R.dist, fmt);
+  countUp($("sum-time"), minutes(R.dist), x => x.toFixed(x < 10 ? 1 : 0));
+  countUp($("sum-detour"), straight ? R.dist / straight : 1, x => x.toFixed(2) + "×");
+  countUp($("sum-edges"), R.path.length - 1, fmt);
+  $("sum-compute").innerHTML = `${ICON.chip}<span>dijkstra_array from ${src.short}: <b style="color:#e8ecfa">${r.ms} ms</b> in Python · ${fmt(r.scans)} array reads (V²) · ${fmt(r.relax)} relaxations</span>`;
+  if (R.len === 0) { steps.innerHTML = `<li class="empty">You are already there.</li>`; return; }
+  const items = [];
+  const first = R.legs[0];
+  items.push({ cls: "start", ico: ICON.start, text: `Start at ${src.name}, head ${COMPASS[Math.floor((first.sb + 22.5) / 45) % 8]} on ${the(first.label)}`, m: first.m, leg: first });
+  for (let i = 1; i < R.legs.length; i++) {
+    const t = turn(R.legs[i - 1].eb, R.legs[i].sb);
+    items.push({ ico: ICON.arrow, rot: clamp(t.change, -160, 160), text: `${t.text} onto ${the(R.legs[i].label)}`, m: R.legs[i].m, leg: R.legs[i] });
+  }
+  items.push({ cls: "end", ico: ICON.flag, text: `Arrive at ${dst.name}`, m: 0 });
+  let walked = 0;
+  items.forEach((it, i) => {
+    const li = document.createElement("li"); li.className = "step " + (it.cls || ""); li.style.animationDelay = `${.04 * i + .15}s`;
+    walked += it.m;
+    li.innerHTML = `<div class="ico">${it.ico}</div><div><div class="txt">${it.text}</div><div class="m">${it.m ? fmt(it.m) + " m · " : ""}${fmt(walked)} m so far</div></div>`;
+    if (it.rot !== undefined) li.querySelector("svg").style.transform = `rotate(${it.rot}deg)`;
+    if (it.leg) { li.addEventListener("mouseenter", () => S.hoverLeg = it.leg); li.addEventListener("mouseleave", () => S.hoverLeg = null); }
+    steps.appendChild(li);
+  });
+  $("dir-count").textContent = `${R.legs.length} legs`;
+}
+
+function narrate() {
+  const n = $("narration"), R = S.replay, src = PLACE.get(S.src);
+  if (S.mode !== "replay" || !R) {
+    n.innerHTML = `Press <strong>▶</strong> to replay <em>dijkstra_array</em> from ${src.short}: every round reads all ${fmt(N)} entries of dist[ ], finalizes the smallest unfinalized one and relaxes its edges.`;
+    return;
+  }
+  const r = R.r;
+  if (R.k === 0) n.innerHTML = `Round 0 · only the source has a distance: dist[${S.src}] = 0 (${src.short}). Everything else is ∞.`;
+  else if (replayDone()) n.innerHTML = `<strong>Done.</strong> ${fmt(r.order.length)} rounds × ${fmt(N)} reads = <em>${fmt(r.scans)}</em> scans (V²) · ${fmt(r.relax)} relaxations · ${r.ms} ms in Python.`;
+  else {
+    const u = R.lastU, low = r.lowN[R.k - 1];
+    n.innerHTML = `Round ${fmt(R.k)} · scanned ${fmt(N)} entries → smallest is <em>${vname(u)}</em> (vertex ${u}) at <strong>${fmt(r.dist[u])} m</strong> · final now · lowered ${low} neighbour${low === 1 ? "" : "s"}`;
+  }
+}
+function updateDock() {
+  const R = S.replay, total = run(S.src).order.length, k = S.mode === "replay" && R ? R.k : 0;
+  const scrub = $("scrub"); scrub.max = total; scrub.value = k; scrub.style.setProperty("--p", `${100 * k / total}%`);
+  $("c-round").textContent = `${fmt(k)}/${fmt(total)}`;
+  $("c-scans").textContent = fmt(k * N);
+  $("c-relax").textContent = fmt(S.mode === "replay" && R ? R.r.lowStart[k] : 0);
+  $("ctl-play").innerHTML = S.playing ? ICON.pause : ICON.play;
+  narrate();
+}
+
+function toast(html, colour) {
+  const t = document.createElement("div"); t.className = "toast glass"; t.innerHTML = `<i style="${colour ? `background:${colour};box-shadow:0 0 12px ${colour}` : ""}"></i>${html}`;
+  $("toasts").appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 420); }, 3200);
+}
+
+/* ---------- actions ---------- */
+function showRoute(opts = {}) {
+  S.mode = "route"; S.playing = false; S.replay = null; document.body.classList.remove("is-replay");
+  S.route = S.dst >= 0 ? buildRoute(S.src, S.dst) : null;
+  S.routeT0 = performance.now();
+  if (S.route && !opts.keepCamera) {
+    const [x0, y0, x1, y1] = S.route.box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, h = Math.max(x1 - x0, y1 - y0, 450) / 2;
+    fitTo(cx - h, cy - h, cx + h, cy + h, 40);
+  }
+  updatePanel(); updateDock();
+}
+function startReplay(fromRound = 0, play = true) {
+  if (S.mode !== "replay") { document.body.classList.add("is-replay"); fitCampus(); $("dock").classList.remove("collapsed"); }
+  S.mode = "replay"; seekReplay(fromRound); S.playing = play;
+  S.route = S.dst >= 0 ? buildRoute(S.src, S.dst) : null; S.routeT0 = performance.now();
+  updatePanel(); updateDock();
+}
+function finishReplay() {
+  S.playing = false; S.routeT0 = performance.now();
+  updateDock();
+  toast(`Replay complete · ${fmt(S.replay.r.scans)} array reads = V²`, "#00F5D4");
+}
+function setPlace(role, v, opts = {}) {
+  if (role === "source") { if (v === S.dst) S.dst = S.src; S.src = v; } else { if (v === S.src) S.src = S.dst; S.dst = v; }
+  if (S.mode === "replay" && role === "source") startReplay(0, S.playing);
+  else showRoute(opts);
+}
+function swap() {
+  [S.src, S.dst] = [S.dst, S.src]; const b = $("swap"); b.classList.toggle("spin");
+  if (S.mode === "replay") startReplay(0, S.playing); else showRoute({ keepCamera: true });
+}
+function togglePlay() {
+  if (S.mode !== "replay") { startReplay(0, true); return; }
+  if (replayDone()) { startReplay(0, true); return; }
+  S.playing = !S.playing; updateDock();
+}
+function stepBy(d) {
+  if (S.mode !== "replay") startReplay(0, false);
+  S.playing = false; seekReplay(S.replay.k + d); updateDock();
+}
+
+/* ---------- comboboxes and the command palette ---------- */
+const KIND_ORDER = ["gate", "academic", "facility", "food", "hostel", "sports", "mosque", "nature"];
+function matches(q) {
+  q = q.trim().toLowerCase();
+  return D.places.filter(p => !q || p.name.toLowerCase().includes(q) || p.short.toLowerCase().includes(q) || KIND[p.kind][0].toLowerCase().includes(q));
+}
+function listHtml(items, active, role) {
+  const r = run(S.src); let html = "", n = 0;
+  for (const kind of KIND_ORDER) {
+    const group = items.filter(p => p.kind === kind); if (!group.length) continue;
+    html += `<div class="group">${KIND[kind][0]}</div>`;
+    for (const p of group) {
+      const extra = role !== "source" && p.v !== S.src ? `${fmt(r.dist[p.v])} m` : p.short;
+      html += `<div class="item${n === active ? " active" : ""}" data-v="${p.v}" data-n="${n}"><i style="background:${KIND[kind][1]};box-shadow:0 0 10px ${KIND[kind][1]}"></i>${p.name}<span class="s">${extra}</span></div>`;
+      n++;
+    }
+  }
+  return html || `<div class="empty" style="padding:14px">No place matches.</div>`;
+}
+function ordered(items) { return KIND_ORDER.flatMap(k => items.filter(p => p.kind === k)); }
+
+const menu = $("menu"); let menuRole = null, menuActive = 0, menuItems = [];
+function openMenu(role, query = "") {
+  menuRole = role; menuItems = ordered(matches(query)); menuActive = 0;
+  const field = document.querySelector(`.field[data-role=${role}]`).getBoundingClientRect();
+  Object.assign(menu.style, { left: field.left + "px", top: field.bottom + 8 + "px", width: Math.max(field.width, 330) + "px" });
+  menu.innerHTML = listHtml(menuItems, menuActive, role); menu.classList.add("show");
+  document.querySelectorAll(".field").forEach(f => f.classList.toggle("focus", f.dataset.role === role));
+}
+function closeMenu() { menu.classList.remove("show"); menuRole = null; document.querySelectorAll(".field").forEach(f => f.classList.remove("focus")); }
+menu.addEventListener("mousedown", e => {
+  const it = e.target.closest(".item"); if (!it) return; e.preventDefault();
+  const role = menuRole; closeMenu(); document.activeElement.blur(); setPlace(role, +it.dataset.v);
+});
+for (const [id, role] of [["from", "source"], ["to", "target"]]) {
+  const input = $(id);
+  input.addEventListener("focus", () => { input.select(); openMenu(role); });
+  input.addEventListener("input", () => openMenu(role, input.value));
+  input.addEventListener("blur", () => setTimeout(() => { if (menuRole === role) { closeMenu(); updatePanel(); } }, 120));
+  input.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); menuActive = clamp(menuActive + (e.key === "ArrowDown" ? 1 : -1), 0, menuItems.length - 1);
+      menu.innerHTML = listHtml(menuItems, menuActive, role); menu.querySelector(".item.active")?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && menuItems[menuActive]) { const v = menuItems[menuActive].v; closeMenu(); input.blur(); setPlace(role, v); }
+    else if (e.key === "Escape") { closeMenu(); input.blur(); updatePanel(); }
+  });
+}
+
+const pal = $("palette"), palInput = $("pal-input"); let palActive = 0, palItems = [];
+function openPalette() { closeSheets(); pal.classList.add("show"); $("overlay").classList.add("show"); palInput.value = ""; renderPalette(); setTimeout(() => palInput.focus(), 30); }
+function closePalette() { pal.classList.remove("show"); if (!document.querySelector(".sheet.show")) $("overlay").classList.remove("show"); palInput.blur(); }
+function renderPalette() { palItems = ordered(matches(palInput.value)); palActive = clamp(palActive, 0, Math.max(0, palItems.length - 1)); $("pal-list").innerHTML = listHtml(palItems, palActive, "target"); }
+palInput.addEventListener("input", () => { palActive = 0; renderPalette(); });
+palInput.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); palActive = clamp(palActive + (e.key === "ArrowDown" ? 1 : -1), 0, palItems.length - 1); renderPalette(); $("pal-list").querySelector(".item.active")?.scrollIntoView({ block: "nearest" }); }
+  else if (e.key === "Enter" && palItems[palActive]) { const v = palItems[palActive].v; closePalette(); setPlace(e.shiftKey ? "source" : "target", v); }
+  else if (e.key === "Escape") closePalette();
+});
+$("pal-list").addEventListener("mousedown", e => { const it = e.target.closest(".item"); if (!it) return; e.preventDefault(); closePalette(); setPlace(e.shiftKey ? "source" : "target", +it.dataset.v); });
+
+function closeSheets() { document.querySelectorAll(".sheet").forEach(s => s.classList.remove("show")); }
+function openSheet(id) { closePalette(); closeSheets(); $(id).classList.add("show"); $("overlay").classList.add("show"); if (id === "sheet-validation") buildValidation(); }
+$("overlay").addEventListener("click", () => { closePalette(); closeSheets(); $("overlay").classList.remove("show"); });
+document.querySelectorAll("[data-close]").forEach(b => { b.innerHTML = ICON.close; b.addEventListener("click", () => { closeSheets(); $("overlay").classList.remove("show"); }); });
+
+function buildValidation() {
+  const rows = D.validation, body = $("validation-body");
+  if (!rows.length) { body.innerHTML = "<p>No validation table yet: run <code>case_study/validate_routes.py</code>.</p>"; return; }
+  const diffs = rows.map(r => Math.abs(+r.difference_pct)), max = Math.max(...rows.map(r => Math.max(+r.ours_m, +r.osrm_m)));
+  let html = `<div class="kpis"><div class="kpi"><b>${rows.length}</b><span>routes checked</span></div><div class="kpi"><b>${Math.max(...diffs).toFixed(1)}%</b><span>largest gap</span></div><div class="kpi"><b>${(diffs.reduce((a, b) => a + b, 0) / diffs.length).toFixed(1)}%</b><span>mean gap</span></div></div>
+    <p style="margin-top:14px">Each route was also asked of <b>OSRM</b>, an independent walking router run by FOSSGIS (routing.openstreetmap.de) that builds its own graph and runs its own search. Checked ${rows[0].checked}.</p>`;
+  rows.forEach((r, i) => {
+    const d = +r.difference_pct, cls = Math.abs(d) < 2 ? "good" : "ok";
+    html += `<div class="vrow"><div class="vt"><span>${r.from} → ${r.to}</span><span class="badge ${cls}">${d > 0 ? "+" : ""}${d.toFixed(1)}%</span></div>
+      <div class="bar"><span class="lbl">ours</span><span class="track"><span class="fill" style="display:block;width:${100 * r.ours_m / max}%;background:linear-gradient(90deg,#00F5D4,#9B5DE5);animation-delay:${.06 * i}s"></span></span><span class="val">${fmt(r.ours_m)} m</span></div>
+      <div class="bar"><span class="lbl">OSRM</span><span class="track"><span class="fill" style="display:block;width:${100 * r.osrm_m / max}%;background:linear-gradient(90deg,#F15BB5,#FEE440);animation-delay:${.06 * i + .03}s"></span></span><span class="val">${fmt(r.osrm_m)} m</span></div>
+      <div class="bar"><span class="lbl">line</span><span class="track"><span class="fill" style="display:block;width:${100 * r.straight_m / max}%;background:rgba(160,172,255,.35);animation-delay:${.06 * i + .06}s"></span></span><span class="val">${fmt(r.straight_m)} m</span></div>${r.manual_m ? `<div class="bar"><span class="lbl">paced</span><span class="val">${fmt(r.manual_m)} m</span></div>` : ""}</div>`;
+  });
+  html += `<h3>What this shows</h3><p>Close agreement means the graph was built correctly and Dijkstra found the true shortest walks. OSRM reads the same OpenStreetMap data, so a path that is wrong on the map itself would fool both; a hand measurement in <code>data/validation.csv</code> covers that.</p>
+    <p>Library → Sports Complex is 233 m in a straight line but about 1.5 km on foot by both routers: on the mapped paths you have to go round. Either a shortcut is missing from the map or the complex is entered from the far side.</p>`;
+  body.innerHTML = html;
+}
+function buildAbout() {
+  const r = run(S.src);
+  $("about-body").innerHTML = `
+    <p>Every route on this page is a shortest walk on the real NUST H-12 campus, computed by the group's array-based Dijkstra (<code>src/dijkstra_array.py</code>). The animation replays the rounds that Python run actually performed, recorded with <code>record_steps=True</code>.</p>
+    <h3>The algorithm</h3>
+    <p>dist[ ] starts at ∞ everywhere except the source (0). Each round scans the <b>whole array</b> for the smallest distance not yet final, makes it final, and relaxes that vertex's edges. With V rounds of V reads the scans cost <b>O(V²)</b>; each edge is relaxed at most once, O(E). In total O(V² + E) time, O(V) extra space.</p>
+    <p>On this campus graph V = ${fmt(N)} and E = ${fmt(D.meta.edges)} (about ${(D.meta.edges / N).toFixed(1)} edges per vertex), so it is sparse: the ${fmt(r.scans)} reads dominate. A binary-heap Dijkstra, O((V + E) log V), suits sparse graphs like this better; the array version wins on dense graphs.</p>
+    <h3>The graph</h3>
+    <p>${fmt(N)} vertices: ${L} landmarks plus ${fmt(N - L)} walkway junctions. ${fmt(D.meta.paths)} walkable paths, each stored in both directions and weighted by its length in meters along the mapped path. Walking time assumes ${D.meta.walkingSpeed} m/s (about 5 km/h).</p>
+    <h3>Data</h3>
+    <p>Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). Downloaded ${D.meta.downloaded}; built ${D.meta.built}.</p>
+    <h3>Controls</h3>
+    <div class="keys"><kbd>click</kbd><span>go to a place</span><kbd>⇧ click</kbd><span>start from a place (or right-click)</span><kbd>space</kbd><span>play / pause the replay</span><kbd>← →</kbd><span>previous / next round</span><kbd>T</kbd><span>shortest-path tree</span><kbd>S</kbd><span>swap start and destination</span><kbd>F</kbd><span>fit the campus</span><kbd>⌘K</kbd><span>search places</span></div>
+    <h3>Credits</h3><p>Syed Abdul Ahad · CS-251 Group 2, T3: Single-Source Shortest Paths.</p>`;
+}
+
+/* ---------- map interaction ---------- */
+const tip = $("tooltip");
+function nearestLandmark(x, y) {
+  let best = -1, bd = 16;
+  for (const [v, px, py] of S.screen) { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = v; } }
+  return best;
+}
+function showTip(v, x, y) {
+  if (v < 0) { tip.classList.remove("show"); return; }
+  const p = PLACE.get(v), r = run(S.src), d = r.dist[v];
+  tip.innerHTML = `<div class="t-name">${p.name}</div><div class="t-kind"><i style="background:${KIND[p.kind][1]}"></i>${KIND[p.kind][0]} · vertex ${v}</div>` +
+    (v === S.src ? `<div class="t-dist">Your start</div>` : `<div class="t-dist">from ${PLACE.get(S.src).short}: <b class="num">${fmt(d)} m</b> · ${minutes(d).toFixed(0)} min</div>`) +
+    `<div class="t-hint">click: go here · shift-click: start here</div>`;
+  const w = 260, left = x + 18 + w > innerWidth ? x - w - 18 : x + 18;
+  tip.style.left = left + "px"; tip.style.top = clamp(y - 20, 10, innerHeight - 150) + "px"; tip.classList.add("show");
+}
+let drag = null;
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, cx: goal.x, cy: goal.y, moved: false }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", e => {
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) { drag.moved = true; canvas.classList.add("dragging"); tip.classList.remove("show"); }
+    if (drag.moved) { goal.x = drag.cx - dx / cam.s; goal.y = drag.cy + dy / cam.s; cam.x = goal.x; cam.y = goal.y; }
+    return;
+  }
+  S.hoverV = nearestLandmark(e.clientX, e.clientY);
+  canvas.classList.toggle("pointing", S.hoverV >= 0);
+  showTip(S.hoverV, e.clientX, e.clientY);
+});
+canvas.addEventListener("pointerup", e => {
+  canvas.classList.remove("dragging");
+  if (drag && !drag.moved) { const v = nearestLandmark(e.clientX, e.clientY); if (v >= 0) setPlace(e.shiftKey || e.altKey ? "source" : "target", v); }
+  drag = null;
+});
+canvas.addEventListener("pointerleave", () => { S.hoverV = -1; tip.classList.remove("show"); });
+canvas.addEventListener("contextmenu", e => { const v = nearestLandmark(e.clientX, e.clientY); if (v >= 0) { e.preventDefault(); setPlace("source", v); } });
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * .0018), e.clientX, e.clientY); }, { passive: false });
+canvas.addEventListener("dblclick", e => zoomAt(1.8, e.clientX, e.clientY));
+strip.addEventListener("mousemove", e => {
+  const r = strip.getBoundingClientRect(), v = clamp(Math.floor((e.clientX - r.left) / r.width * N), 0, N - 1);
+  S.stripHover = v; const run_ = S.mode === "replay" && S.replay ? S.replay : null, rr = run(S.src);
+  const val = run_ ? (run_.fin[v] ? rr.dist[v] : run_.tent[v]) : rr.dist[v];
+  tip.innerHTML = `<div class="t-name">dist[${v}]</div><div class="t-kind">${vname(v)}</div><div class="t-dist"><b class="num">${val === Infinity || val < 0 ? "∞" : fmt(val) + " m"}</b>${run_ ? (run_.fin[v] ? " · final" : val === Infinity ? "" : " · tentative") : ""}</div>`;
+  tip.style.left = clamp(e.clientX - 100, 10, innerWidth - 270) + "px"; tip.style.top = r.top - 110 + "px"; tip.classList.add("show");
+});
+strip.addEventListener("mouseleave", () => { S.stripHover = -1; tip.classList.remove("show"); });
+strip.addEventListener("click", () => { if (S.stripHover >= 0) { const v = S.stripHover; fitTo(PX[v] - 220, PY[v] - 220, PX[v] + 220, PY[v] + 220, 20); } });
+
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); pal.classList.contains("show") ? closePalette() : openPalette(); return; }
+  if (e.key === "Escape") { closePalette(); closeSheets(); $("overlay").classList.remove("show"); return; }
+  if (typing) return;
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "ArrowRight") stepBy(1);
+  else if (e.key === "ArrowLeft") stepBy(-1);
+  else if (e.key.toLowerCase() === "t") $("tgl-tree").click();
+  else if (e.key.toLowerCase() === "s") swap();
+  else if (e.key.toLowerCase() === "f") fitCampus();
+  else if (e.key.toLowerCase() === "r") showRoute();
+  else if (e.key === "?") { buildAbout(); openSheet("sheet-about"); }
+});
+
+/* ---------- wiring ---------- */
+$("swap").innerHTML = ICON.swap; $("swap").addEventListener("click", swap);
+$("btn-route").innerHTML = `${ICON.route}Find route`; $("btn-route").addEventListener("click", () => showRoute());
+$("btn-watch").innerHTML = `${ICON.play}Watch Dijkstra`; $("btn-watch").addEventListener("click", () => startReplay(0, true));
+$("tgl-tree").addEventListener("click", () => { S.tree = !S.tree; $("tgl-tree").classList.toggle("on", S.tree); if (S.tree && S.mode === "route") fitCampus(); });
+$("btn-validation").innerHTML = `${ICON.check} Validation`; $("btn-validation").addEventListener("click", () => openSheet("sheet-validation"));
+$("btn-about").innerHTML = `${ICON.info} About`; $("btn-about").addEventListener("click", () => { buildAbout(); openSheet("sheet-about"); });
+$("zoom-in").innerHTML = ICON.plus; $("zoom-out").innerHTML = ICON.minus; $("zoom-fit").innerHTML = ICON.fit;
+$("zoom-in").addEventListener("click", () => zoomAt(1.5, VC[0], VC[1]));
+$("zoom-out").addEventListener("click", () => zoomAt(1 / 1.5, VC[0], VC[1]));
+$("zoom-fit").addEventListener("click", () => fitCampus());
+$("dock-close").innerHTML = ICON.close; $("dock-close").addEventListener("click", () => showRoute());
+$("collapse").innerHTML = ICON.chevron; $("collapse").addEventListener("click", () => { $("dock").classList.toggle("collapsed"); setTimeout(resize, 650); });
+$("ctl-back").innerHTML = ICON.back; $("ctl-next").innerHTML = ICON.next;
+$("ctl-back").addEventListener("click", () => stepBy(-1)); $("ctl-next").addEventListener("click", () => stepBy(1));
+$("ctl-play").addEventListener("click", togglePlay);
+$("scrub").addEventListener("input", e => { if (S.mode !== "replay") startReplay(0, false); S.playing = false; seekReplay(+e.target.value); updateDock(); });
+$("pal-icon").innerHTML = ICON.search; $("hint-k").addEventListener("click", openPalette); $("hint-k").style.cursor = "pointer";
+$("pill-v").textContent = fmt(N); $("pill-e").textContent = fmt(D.meta.edges); $("osm-date").textContent = D.meta.downloaded;
+function renderSpeeds() { $("speeds").innerHTML = SPEEDS.map(([l, v]) => `<button data-v="${v}" class="${v === S.rps ? "on" : ""}">${l}</button>`).join(""); }
+$("speeds").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S.rps = +b.dataset.v; $("speeds").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
+const chipNames = ["SEECS", "Library", "C1", "Medical Center", "Sports Complex", "NBS"];
+$("chips").innerHTML = chipNames.map(n => D.places.find(p => p.short === n)).filter(Boolean)
+  .map(p => `<span class="chip" data-v="${p.v}"><i style="background:${KIND[p.kind][1]};box-shadow:0 0 8px ${KIND[p.kind][1]}"></i>${p.short}</span>`).join("");
+$("chips").addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) setPlace("target", +c.dataset.v); });
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest(".btn"); if (!b) return;
+  const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), sp = document.createElement("span");
+  sp.className = "ripple"; Object.assign(sp.style, { width: s + "px", height: s + "px", left: e.clientX - r.left - s / 2 + "px", top: e.clientY - r.top - s / 2 + "px" });
+  b.appendChild(sp); setTimeout(() => sp.remove(), 700);
+});
+document.querySelectorAll(".spot").forEach(el => el.addEventListener("mousemove", e => {
+  const r = el.getBoundingClientRect(); el.style.setProperty("--mx", e.clientX - r.left + "px"); el.style.setProperty("--my", e.clientY - r.top + "px");
+}));
+addEventListener("resize", resize);
+
+/* ---------- deep links: #from=Gate 1&to=SEECS&mode=replay&round=300&tree=1 ---------- */
+function applyHash() {
+  const q = new URLSearchParams(location.hash.slice(1)), find = n => D.places.find(p => p.short.toLowerCase() === n.toLowerCase() || p.name.toLowerCase() === n.toLowerCase());
+  if (q.get("from") && find(q.get("from"))) S.src = find(q.get("from")).v;
+  if (q.get("to") && find(q.get("to"))) S.dst = find(q.get("to")).v;
+  if (q.get("speed")) S.rps = +q.get("speed");
+  if (q.get("tree") === "1") { S.tree = true; $("tgl-tree").classList.add("on"); }
+  return q;
+}
+
+/* ---------- start ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  updateCamera(dt);
+  if (S.mode === "replay" && S.playing && S.replay) {
+    const R = S.replay; R.p += S.rps * dt;
+    let changed = false;
+    while (R.k < Math.floor(R.p) && R.k < R.r.order.length) {
+      applyRound(R, now); changed = true;
+      if (R.lastU === S.dst && !R.hitTarget) { R.hitTarget = true; toast(`<b>${PLACE.get(S.dst).short}</b> finalized in round ${fmt(R.k)}: its distance can no longer change`, "#F15BB5"); }
+    }
+    if (replayDone()) finishReplay();
+    else if (changed) updateDock();
+  }
+  render(now); renderStrip(now);
+  requestAnimationFrame(frame);
+}
+(function start() {
+  const q = applyHash();
+  renderSpeeds();
+  resize(); fitCampus(true);
+  updateDock();
+  let begun = false;
+  const begin = () => {
+    if (begun) return; begun = true;
+    $("intro").classList.add("out"); S.introT0 = performance.now();
+    if (q.get("mode") === "replay") { startReplay(+(q.get("round") || 0), q.get("play") !== "0"); }
+    else { updatePanel(); setTimeout(() => showRoute(), REDUCED || S.introDone ? 0 : 1300); }
+  };
+  if (REDUCED || q.get("intro") === "0") { S.introDone = true; begin(); } else { setTimeout(begin, 1150); $("intro").addEventListener("click", begin, { once: true }); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
