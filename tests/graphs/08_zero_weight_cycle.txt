@@ -1,0 +1,9 @@
+# Test 8: a cycle of weight exactly 0 (1 -> 2 -> 1).  Source 0.
+# A zero cycle is NOT a negative cycle: going round it never helps.
+#   d(1) = 1, d(2) = 1 + 0 = 1, d(3) = 1 + 2 = 3
+# Expected: no negative cycle, dist = [0, 1, 1, 3]
+4 4
+0 1 1
+1 2 0
+2 1 0
+2 3 2

@@ -1,0 +1,3 @@
+# Test 6: smallest possible graph, one vertex and no edges.  Source 0.
+# Expected dist = [0]
+1 0
