@@ -1,5 +1,6 @@
 import argparse
 import statistics
+import sys
 import time
 import tracemalloc
 
@@ -9,7 +10,7 @@ from graph_io import count_edges, read_graph
 from dijkstra_heap import dijkstra_heap
 
 # Each algorithm takes (adj, source) and returns an object with .dist and .pred
-# Rida and Ahad please register your Dijkstra functions here.
+# To add an algorithm, import it above and list it here.
 ALGORITHMS = {
     "dijkstra_heap": dijkstra_heap,
     "bellman_ford": bellman_ford,
@@ -66,7 +67,11 @@ def main():
             return bellman_ford(adj, source, early_exit=False)
 
     adj = read_graph(args.input)
-    result, median_time = time_algorithm(func, adj, args.source, args.repeats)
+    try:
+        result, median_time = time_algorithm(func, adj, args.source, args.repeats)
+    except ValueError as error:
+        # e.g. Dijkstra meeting a negative edge, or a source outside the graph
+        sys.exit(f"error: {args.algorithm} cannot run on {args.input}: {error}")
     peak = peak_memory(func, adj, args.source)
 
     n = len(adj)

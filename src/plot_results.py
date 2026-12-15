@@ -15,7 +15,8 @@ import matplotlib.pyplot as plt
 STYLE = {
     "dijkstra_heap":  {"label": "Dijkstra (heap)",  "color": "#257de0", "marker": "o"},
     "dijkstra_array": {"label": "Dijkstra (array)", "color": "#f47230", "marker": "s"},
-    "bellman_ford":   {"label": "Bellman–Ford",     "color": "#00b894", "marker": "^"},
+    "bellman_ford":   {"label": "Bellman–Ford (early exit)", "color": "#00b894", "marker": "^"},
+    "bellman_ford_full": {"label": "Bellman–Ford (all V−1 passes)", "color": "#8e44ad", "marker": "D"},
 }
 TEXT = "#191919"
 TEXT_MUTED = "#666666"

@@ -17,8 +17,8 @@ def test_label_of_a_line_that_stops_early_stays_at_its_last_point(tmp_path, monk
     assert plot_results.plot_kind(rows, "dense", "n", "vertices V", "title", out)
 
     labels = {text.get_text(): text for text in figures[0].axes[0].texts}
-    assert labels["Bellman–Ford"].xy == (200, 0.02)
-    assert labels["Bellman–Ford"].xycoords == "data"
+    assert labels["Bellman–Ford (early exit)"].xy == (200, 0.02)
+    assert labels["Bellman–Ford (early exit)"].xycoords == "data"
     assert labels["Dijkstra (heap)"].xy[0] == 1  # right edge of the plot
     assert out.exists()
 
