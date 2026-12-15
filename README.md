@@ -70,6 +70,8 @@ python src/plot_results.py                              # figures from data/resu
 `experiment.py` times every algorithm on the same random graphs from `src/generators.py` and records the
 median of 7 runs. Options: `--repeats`, `--seed`, `--algorithms`, `--out`. An algorithm whose file is not
 present is skipped, and Bellman–Ford is skipped on graphs where `V * E` exceeds `WORK_LIMIT`.
+Bellman–Ford is timed twice: `bellman_ford` stops as soon as a pass changes nothing (usually after a few
+passes on random graphs), and `bellman_ford_full` always does all V−1 passes, which shows the O(V·E) bound.
 The graph sizes in `FULL` are placeholders until confirmed against the project brief.
 
 To add an algorithm to the cross-check, list it in `NONNEGATIVE_ALGORITHMS` in `tests/test_cross_check.py`.
