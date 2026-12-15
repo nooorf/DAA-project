@@ -11,7 +11,6 @@ from dijkstra_heap import dijkstra_heap
 NONNEGATIVE_ALGORITHMS = [
     ("dijkstra_heap", dijkstra_heap),
     ("bellman_ford", bellman_ford),
-    # ("dijkstra_heap", dijkstra_heap),     add when merged
     ("dijkstra_array", dijkstra_array),
 ]
 
