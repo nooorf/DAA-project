@@ -8,7 +8,18 @@ TINY = {"sparse": [10, 20], "dense": [10], "sweep_n": 10, "densities": [0.3]}
 
 def test_load_algorithms_skips_missing_modules():
     algorithms = load_algorithms(["dijkstra_heap", "no_such_algorithm"])
-    assert algorithms == {"dijkstra_heap": dijkstra_heap}
+    assert list(algorithms) == ["dijkstra_heap"]
+    assert algorithms["dijkstra_heap"].func is dijkstra_heap
+
+
+def test_bellman_ford_full_variant_always_runs_all_passes():
+    algorithms = load_algorithms(["bellman_ford", "bellman_ford_full"])
+    adj = [[(1, 1)], [(2, 1)], []]  # settles after one pass, so early exit stops at pass 2
+    assert algorithms["bellman_ford"](adj, 0).passes == 2
+    assert algorithms["bellman_ford_full"](adj, 0).passes == 2  # n - 1 = 2 passes, no early stop
+    adj = [[(i + 1, 1)] for i in range(9)] + [[]]
+    assert algorithms["bellman_ford"](adj, 0).passes == 2
+    assert algorithms["bellman_ford_full"](adj, 0).passes == 9
 
 
 def test_time_algorithm_returns_one_time_per_repeat():

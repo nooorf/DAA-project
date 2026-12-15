@@ -6,6 +6,7 @@ import statistics
 import sys
 import time
 import zlib
+from functools import partial
 from pathlib import Path
 
 from generators import random_graph
@@ -13,7 +14,12 @@ from graph_io import count_edges
 
 # Agreed convention: src/<name>.py exposes a function <name>(adj, source).
 # Only the running time is measured here, so the return value is not used.
-ALGORITHM_NAMES = ["dijkstra_heap", "dijkstra_array", "bellman_ford"]
+ALGORITHM_NAMES = ["dijkstra_heap", "dijkstra_array", "bellman_ford", "bellman_ford_full"]
+
+# Timed variants of an algorithm: name -> (module/function it comes from, keyword arguments).
+# bellman_ford stops as soon as a pass changes nothing, which on random graphs is after a
+# few passes. bellman_ford_full always does all V-1 passes, so it shows the O(V*E) bound.
+VARIANTS = {"bellman_ford_full": ("bellman_ford", {"early_exit": False})}
 
 # PLACEHOLDER sizes: replace with the sizes required by the project brief.
 FULL = {
@@ -31,7 +37,7 @@ QUICK = {
 
 # Bellman-Ford is O(V * E), so in pure Python it is skipped on graphs where
 # n * m exceeds this limit; otherwise a full run would take hours.
-WORK_LIMIT = {"bellman_ford": 2e7}
+WORK_LIMIT = {"bellman_ford": 2e7, "bellman_ford_full": 2e7}
 
 CSV_COLUMNS = ["algorithm", "kind", "n", "m", "density", "seed",
                "repeats", "median_s", "min_s", "max_s"]
@@ -41,14 +47,15 @@ def load_algorithms(names=ALGORITHM_NAMES):
     """Import each algorithm that exists in src/, skipping (with a note) any not written yet."""
     algorithms = {}
     for name in names:
+        source, options = VARIANTS.get(name, (name, {}))
         try:
-            module = importlib.import_module(name)
+            module = importlib.import_module(source)
         except ModuleNotFoundError as error:
-            if error.name != name:
+            if error.name != source:
                 raise
-            print(f"note: skipping {name} (src/{name}.py not found)", file=sys.stderr)
+            print(f"note: skipping {name} (src/{source}.py not found)", file=sys.stderr)
             continue
-        algorithms[name] = getattr(module, name)
+        algorithms[name] = partial(getattr(module, source), **options)
     return algorithms
 
 
