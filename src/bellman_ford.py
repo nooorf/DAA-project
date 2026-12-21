@@ -10,6 +10,22 @@ to identify the cycle responsible for the problem.
 When a negative cycle is found, the distance and predecessor arrays should
 not be treated as valid shortest paths, since shortest paths are undefined
 for vertices affected by a reachable negative cycle.
+
+Complexity: O(V * E) time and O(V) space for dist and pred (the flat edge list
+built below adds O(E)). Each pass relaxes every edge once and there are at most
+V - 1 passes, plus one extra pass to test for a negative cycle.
+
+Correctness: by induction on k, after pass k every vertex whose shortest path
+uses at most k edges has its final distance. Without a reachable negative cycle
+a shortest path is simple, so it has at most V - 1 edges and V - 1 passes are
+enough. If the extra pass can still relax an edge, a reachable negative cycle
+exists: otherwise summing dist[v] <= dist[u] + w around any cycle would give a
+total weight >= 0. Edges whose tail is unreachable (dist = infinity) are
+skipped, so unreachable negative cycles are ignored.
+
+Early exit (early_exit=True) stops after the first pass that changes nothing.
+It does not change the worst case: a path whose edges are listed against the
+path direction still needs V passes (see generators.bellman_ford_worst_case).
 """
 
 from dataclasses import dataclass
