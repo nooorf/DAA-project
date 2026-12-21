@@ -77,7 +77,7 @@ def plot_kind(rows, kind, x_col, x_label, title, out_path):
     # Direct labels. Lines that reach the largest x are labelled just past the right
     # edge of the plot, nudged apart if they collide.
     full = [end for end in ends if end[1] == x_values[-1]]
-    label_ys = spread_labels([math.log10(y) for _, _, y in full], min_gap=0.12)
+    label_ys = spread_labels([math.log10(y) for _, _, y in full], min_gap=0.2)
     for (name, _, _), log_y in zip(full, label_ys):
         ax.annotate(STYLE[name]["label"], xy=(1, 10 ** log_y), xycoords=("axes fraction", "data"),
                     xytext=(6, 0), textcoords="offset points", va="center",
